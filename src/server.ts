@@ -1,0 +1,68 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { loadEnvFile } from 'node:process';
+import Fastify from 'fastify';
+import { loadConfig } from './platform/config.js';
+import { createDatabase } from './platform/db.js';
+import { registerErrorHandlers } from './platform/errors.js';
+import { registerHealthRoutes } from './platform/health.js';
+import { createLogger } from './platform/logger.js';
+import { createRedis } from './platform/redis.js';
+
+// Local development convenience. Production supplies real environment
+// variables; missing config still fails loudly in loadConfig().
+if (existsSync('.env')) {
+  loadEnvFile('.env');
+}
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const logger = createLogger(config);
+  const database = createDatabase(config, logger);
+  const redis = createRedis(config, logger);
+
+  const app = Fastify({
+    loggerInstance: logger,
+    genReqId: () => randomUUID(),
+    trustProxy: true,
+  });
+
+  registerErrorHandlers(app);
+  registerHealthRoutes(app, {
+    checkPostgres: () => database.pool.query('select 1'),
+    checkRedis: () => redis.ping(),
+  });
+
+  let shuttingDown = false;
+  const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
+    logger.info({ signal }, 'shutting down');
+
+    try {
+      await app.close();
+      await database.pool.end();
+      redis.disconnect();
+      process.exit(0);
+    } catch (error) {
+      logger.error({ err: error }, 'error during shutdown');
+      process.exit(1);
+    }
+  };
+
+  process.once('SIGINT', () => void shutdown('SIGINT'));
+  process.once('SIGTERM', () => void shutdown('SIGTERM'));
+
+  try {
+    await app.listen({ host: config.HOST, port: config.PORT });
+  } catch (error) {
+    logger.error({ err: error }, 'failed to start');
+    await database.pool.end();
+    redis.disconnect();
+    process.exit(1);
+  }
+}
+
+await main();
