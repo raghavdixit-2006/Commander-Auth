@@ -7,6 +7,11 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
+  // HMAC pepper applied to API key secrets before storage. A leaked database
+  // dump alone is then useless without this value. Rotating it invalidates
+  // existing keys; bump API_KEY_PEPPER_VERSION at the same time.
+  API_KEY_PEPPER: z.string().min(32, 'API_KEY_PEPPER must be at least 32 characters'),
+  API_KEY_PEPPER_VERSION: z.coerce.number().int().positive().default(1),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

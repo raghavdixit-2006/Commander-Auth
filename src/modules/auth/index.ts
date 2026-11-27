@@ -1,0 +1,55 @@
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { AuthGuard } from '../../platform/auth-context.js';
+import { createAuthenticator } from './internal/guard.js';
+import { DrizzleApiKeysRepository } from './internal/repository.js';
+import { AuthService, type ClientStatus } from './internal/service.js';
+
+/**
+ * Public interface of the auth module.
+ *
+ * Key issuance and validation both live behind this factory. Nothing outside
+ * `modules/auth/` touches the `auth` schema or the pepper directly.
+ */
+export interface CreateAuthModuleOptions {
+  db: NodePgDatabase;
+  pepper: string;
+  pepperVersion: number;
+  /**
+   * Supplied by the composition root so auth can refuse suspended tenants
+   * without reading the clients schema itself. Optional only so one-off
+   * scripts can issue keys without wiring tenant lookup; validation fails
+   * loudly if it is missing.
+   */
+  getClientStatus?: (clientId: string) => Promise<ClientStatus | null>;
+  onError?: (error: unknown, context: string) => void;
+  now?: () => Date;
+}
+
+export interface AuthModule {
+  service: AuthService;
+  /** PreHandler factory used by route modules: `authenticate('client:read')`. */
+  authenticate: AuthGuard;
+}
+
+export function createAuthModule(options: CreateAuthModuleOptions): AuthModule {
+  const repository = new DrizzleApiKeysRepository(options.db);
+
+  const service = new AuthService({
+    repository,
+    pepper: options.pepper,
+    pepperVersion: options.pepperVersion,
+    ...(options.getClientStatus !== undefined ? { getClientStatus: options.getClientStatus } : {}),
+    ...(options.onError !== undefined ? { onError: options.onError } : {}),
+    ...(options.now !== undefined ? { now: options.now } : {}),
+  });
+
+  return { service, authenticate: createAuthenticator(service) };
+}
+
+export type { ApiKeyEnvironment } from './internal/keys.js';
+export type {
+  ApiKeySummary,
+  ClientStatus,
+  CreateApiKeyInput,
+  CreatedApiKey,
+} from './internal/service.js';

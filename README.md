@@ -30,7 +30,7 @@ src/
 ```
 platform      <- everything
 clients       -> platform
-auth          -> clients    (status check, cached)
+auth          -> clients    (status check per request; no cache in V1)
 notification  -> clients    (branding, cached)
 otp           -> notification (handoff only, via outbox)
 usage         <- everyone   (fire-and-forget)
@@ -84,6 +84,7 @@ pnpm db:generate      # generate a migration from schema changes
 pnpm db:migrate       # apply migrations
 pnpm db:studio        # open Drizzle Studio
 pnpm seed             # create the demo tenant (idempotent)
+pnpm create-api-key   # issue an API key for a client (prints it once)
 ```
 
 Postgres is published on **5433**, not 5432, because a native PostgreSQL
@@ -97,11 +98,37 @@ installation commonly occupies 5432 on Windows. Change the mapping in
 | `GET /health/live`  | The process is running. No dependency checks.                                             |
 | `GET /health/ready` | PostgreSQL and Redis both answer. Returns 503 and names the failing dependency otherwise. |
 
+## Authentication
+
+Every non-health endpoint requires an API key. Admin-provisioned keys are
+created with a script; there is no self-service key endpoint in V1.
+
+```powershell
+pnpm seed
+pnpm create-api-key -- --email admin@acme.test --label "local dev" --scopes client:read
+```
+
+Pass the key as `Authorization: Bearer <key>` (or `X-API-Key: <key>`).
+
+Key format: `otpaas_<live|test>_<16 hex public id>_<64 hex secret>`. Only an
+HMAC-SHA256 of the secret, keyed by `API_KEY_PEPPER`, is stored. The full key is
+printed once at creation and cannot be recovered.
+
+Scopes: `otp:write`, `otp:read`, `usage:read`, `keys:manage`, `client:read`,
+`client:write`. Authentication failure returns a generic `401 UNAUTHORIZED` —
+unknown, revoked, expired, and mismatched keys are indistinguishable. A
+suspended tenant gets `403 CLIENT_SUSPENDED`; a key missing the required scope
+gets `403 INSUFFICIENT_SCOPE`.
+
+| Endpoint             | Auth          | Purpose                          |
+| -------------------- | ------------- | -------------------------------- |
+| `GET /v1/clients/me` | `client:read` | Profile of the authenticated key |
+
 ## Status
 
 - [x] Phase 1 — foundation: config, compose, logging, error format, health checks
 - [x] Phase 2 — clients: schema, migrations, repository, service, seed, tests
-- [ ] Phase 3 — auth: API keys, scopes, revocation
+- [x] Phase 3 — auth: API keys, scopes, revocation, `GET /v1/clients/me`
 - [ ] Phase 4 — otp: generate, resend, verify, Redis Lua, outbox
 - [ ] Phase 5 — notification: Mailpit, Resend, retries
 - [ ] Phase 6 — usage: event recording and queries

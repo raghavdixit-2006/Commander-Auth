@@ -4,6 +4,7 @@ import { ConfigError, loadConfig } from '../src/platform/config.js';
 const validEnv = {
   DATABASE_URL: 'postgres://user:pass@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
+  API_KEY_PEPPER: 'test-pepper-with-at-least-32-characters',
 };
 
 describe('loadConfig', () => {
@@ -30,6 +31,10 @@ describe('loadConfig', () => {
 
   it('rejects an out-of-range port', () => {
     expect(() => loadConfig({ ...validEnv, PORT: '70000' })).toThrow(ConfigError);
+  });
+
+  it('rejects a short API key pepper', () => {
+    expect(() => loadConfig({ ...validEnv, API_KEY_PEPPER: 'too-short' })).toThrow(ConfigError);
   });
 
   it('reports which variable failed', () => {

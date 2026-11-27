@@ -1,5 +1,9 @@
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { FastifyBaseLogger } from 'fastify';
+import type { AuthGuard } from '../../platform/auth-context.js';
+import type { AppInstance } from '../../platform/fastify.js';
 import { DrizzleClientsRepository } from './internal/repository.js';
+import { registerClientsRoutes } from './internal/routes.js';
 import { ClientsService } from './internal/service.js';
 
 /**
@@ -11,11 +15,29 @@ import { ClientsService } from './internal/service.js';
  */
 export interface ClientsModule {
   service: ClientsService;
+  /**
+   * Registers this module's HTTP routes. The auth guard is injected so the
+   * module never imports the auth module's internals.
+   */
+  registerRoutes<L extends FastifyBaseLogger>(
+    app: AppInstance<L>,
+    deps: { authenticate: AuthGuard },
+  ): void;
 }
 
 export function createClientsModule(db: NodePgDatabase): ClientsModule {
   const repository = new DrizzleClientsRepository(db);
-  return { service: new ClientsService(repository) };
+  const service = new ClientsService(repository);
+
+  return {
+    service,
+    registerRoutes(app, deps) {
+      registerClientsRoutes(app, {
+        authenticate: deps.authenticate,
+        getClient: (clientId) => service.getClient(clientId),
+      });
+    },
+  };
 }
 
 export type { ClientProfile, CreateClientInput } from './internal/schema.js';

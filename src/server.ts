@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import Fastify from 'fastify';
+import { createAuthModule } from './modules/auth/index.js';
+import { createClientsModule } from './modules/clients/index.js';
 import { loadConfig } from './platform/config.js';
 import { createDatabase } from './platform/db.js';
 import { registerErrorHandlers } from './platform/errors.js';
@@ -20,6 +22,18 @@ async function main(): Promise<void> {
   const logger = createLogger(config);
   const database = createDatabase(config, logger);
   const redis = createRedis(config, logger);
+  const clients = createClientsModule(database.db);
+
+  const auth = createAuthModule({
+    db: database.db,
+    pepper: config.API_KEY_PEPPER,
+    pepperVersion: config.API_KEY_PEPPER_VERSION,
+    // Auth asks the clients module for the tenant's status rather than
+    // reading its schema. One indexed lookup, then the guard decides.
+    getClientStatus: async (clientId) =>
+      (await clients.service.findClientById(clientId))?.status ?? null,
+    onError: (error, context) => logger.error({ err: error, context }, 'auth side effect failed'),
+  });
 
   const app = Fastify({
     loggerInstance: logger,
@@ -32,6 +46,7 @@ async function main(): Promise<void> {
     checkPostgres: () => database.pool.query('select 1'),
     checkRedis: () => redis.ping(),
   });
+  clients.registerRoutes(app, { authenticate: auth.authenticate });
 
   let shuttingDown = false;
   const shutdown = async (signal: NodeJS.Signals): Promise<void> => {

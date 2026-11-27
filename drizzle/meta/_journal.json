@@ -8,6 +8,13 @@
       "when": 1795757463260,
       "tag": "0000_mixed_jasper_sitwell",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795761115142,
+      "tag": "0001_sticky_nova",
+      "breakpoints": true
     }
   ]
 }
