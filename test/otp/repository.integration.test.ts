@@ -253,6 +253,25 @@ describe('DrizzleOtpRepository (integration)', () => {
     expect(reclaimed[0]?.claimedBy).toBe('worker-2');
   });
 
+  it('never lets two workers claim the same outbox row under contention', async () => {
+    const total = 5;
+
+    for (let i = 0; i < total; i += 1) {
+      await repository.createWithOutbox(newVerification());
+    }
+
+    const now = new Date();
+    const [first, second] = await Promise.all([
+      repository.claimOutbox('worker-1', 10, now, 60),
+      repository.claimOutbox('worker-2', 10, now, 60),
+    ]);
+
+    const ids = [...first, ...second].map((row) => row.id);
+
+    expect(ids).toHaveLength(total);
+    expect(new Set(ids).size).toBe(total);
+  });
+
   it('completes a claim only once and only from CLAIMED', async () => {
     await repository.createWithOutbox(newVerification());
     const now = new Date();

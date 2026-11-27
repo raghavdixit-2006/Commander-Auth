@@ -89,6 +89,25 @@ describe('DrizzleNotificationRepository (integration)', () => {
     expect(reclaimed[0]?.attempts).toBe(2);
   });
 
+  it('never hands the same delivery to two workers under contention', async () => {
+    const total = 4;
+    const now = new Date();
+
+    for (let i = 0; i < total; i += 1) {
+      await repository.upsertFromOutbox(record(), now);
+    }
+
+    const [first, second] = await Promise.all([
+      repository.claimDue('worker-1', 10, now, 60),
+      repository.claimDue('worker-2', 10, now, 60),
+    ]);
+
+    const ids = [...first, ...second].map((row) => row.id);
+
+    expect(ids).toHaveLength(total);
+    expect(new Set(ids).size).toBe(total);
+  });
+
   it('does not claim rows scheduled in the future', async () => {
     const now = new Date();
     await repository.upsertFromOutbox(record(), now);
