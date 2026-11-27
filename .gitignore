@@ -22,3 +22,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Personal study notes (not tracked)
+/STUDY.md
