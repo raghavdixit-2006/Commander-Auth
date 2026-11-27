@@ -64,7 +64,7 @@ pnpm dev
 | ---------- | ------------------------------------ |
 | API        | http://localhost:8080                |
 | Mailpit UI | http://localhost:8025                |
-| PostgreSQL | localhost:5432 (`otpaas` / `otpaas`) |
+| PostgreSQL | localhost:5433 (`otpaas` / `otpaas`) |
 | Redis      | localhost:6379                       |
 
 Copy `.env.example` to `.env` and adjust as needed. `.env` is gitignored.
@@ -72,14 +72,23 @@ Copy `.env.example` to `.env` and adjust as needed. `.env` is gitignored.
 ## Commands
 
 ```powershell
-pnpm dev          # start with watch mode
-pnpm typecheck    # tsc --noEmit
-pnpm lint         # biome check
-pnpm format       # biome check --write
-pnpm test         # vitest run
-pnpm build        # compile to dist/
-pnpm start        # run the compiled build
+pnpm dev              # start with watch mode
+pnpm typecheck        # tsc --noEmit
+pnpm lint             # biome check
+pnpm format           # biome check --write
+pnpm test             # unit tests
+pnpm test:integration # Testcontainers suites (requires Docker)
+pnpm build            # compile to dist/
+pnpm start            # run the compiled build
+pnpm db:generate      # generate a migration from schema changes
+pnpm db:migrate       # apply migrations
+pnpm db:studio        # open Drizzle Studio
+pnpm seed             # create the demo tenant (idempotent)
 ```
+
+Postgres is published on **5433**, not 5432, because a native PostgreSQL
+installation commonly occupies 5432 on Windows. Change the mapping in
+`docker-compose.yml` and `DATABASE_URL` if that does not apply to you.
 
 ## Health
 
@@ -91,7 +100,7 @@ pnpm start        # run the compiled build
 ## Status
 
 - [x] Phase 1 — foundation: config, compose, logging, error format, health checks
-- [ ] Phase 2 — clients: tenant profile, status, branding
+- [x] Phase 2 — clients: schema, migrations, repository, service, seed, tests
 - [ ] Phase 3 — auth: API keys, scopes, revocation
 - [ ] Phase 4 — otp: generate, resend, verify, Redis Lua, outbox
 - [ ] Phase 5 — notification: Mailpit, Resend, retries

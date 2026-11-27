@@ -15,7 +15,12 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
+    "seed": "tsx scripts/seed-client.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
@@ -27,8 +32,11 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
+    "@testcontainers/postgresql": "^12.2.2",
     "@types/node": "^24.19.4",
     "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "testcontainers": "^12.2.2",
     "tsx": "^4.23.15",
     "typescript": "6.0.3",
     "vitest": "^5.1.2"

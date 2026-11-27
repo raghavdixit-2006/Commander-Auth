@@ -1,0 +1,102 @@
+import { normalizeEmail } from '../../../platform/email.js';
+import { AppError } from '../../../platform/errors.js';
+import { type ClientsRepository, DuplicateClientError } from './repository.js';
+import {
+  type Client,
+  type ClientProfile,
+  type CreateClientInput,
+  createClientInputSchema,
+} from './schema.js';
+
+export function toClientProfile(client: Client): ClientProfile {
+  return {
+    id: client.id,
+    companyName: client.companyName,
+    email: client.email,
+    status: client.status,
+    displayName: client.displayName,
+    logoUrl: client.logoUrl,
+    brandColor: client.brandColor,
+    createdAt: client.createdAt.toISOString(),
+    updatedAt: client.updatedAt.toISOString(),
+  };
+}
+
+function alreadyExists(): AppError {
+  return new AppError({
+    status: 409,
+    code: 'CLIENT_ALREADY_EXISTS',
+    message: 'A client with this email already exists.',
+  });
+}
+
+export class ClientsService {
+  constructor(private readonly repository: ClientsRepository) {}
+
+  async createClient(input: CreateClientInput): Promise<ClientProfile> {
+    const parsed = createClientInputSchema.safeParse(input);
+
+    if (!parsed.success) {
+      throw new AppError({
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid client input.',
+        errors: parsed.error.issues.map((issue) => ({
+          path: issue.path.join('.') || '(body)',
+          message: issue.message,
+        })),
+      });
+    }
+
+    const emailNormalized = normalizeEmail(parsed.data.email);
+
+    // Friendly path: most duplicates are caught here with a clean 409.
+    // The unique constraint below is the real guarantee under concurrency.
+    const existing = await this.repository.findByEmailNormalized(emailNormalized);
+    if (existing) {
+      throw alreadyExists();
+    }
+
+    try {
+      const client = await this.repository.create({
+        companyName: parsed.data.companyName,
+        email: parsed.data.email,
+        emailNormalized,
+        ...(parsed.data.displayName !== undefined ? { displayName: parsed.data.displayName } : {}),
+        ...(parsed.data.logoUrl !== undefined ? { logoUrl: parsed.data.logoUrl } : {}),
+        ...(parsed.data.brandColor !== undefined ? { brandColor: parsed.data.brandColor } : {}),
+      });
+
+      return toClientProfile(client);
+    } catch (error) {
+      if (error instanceof DuplicateClientError) {
+        throw alreadyExists();
+      }
+      throw error;
+    }
+  }
+
+  async getClient(id: string): Promise<ClientProfile> {
+    const client = await this.repository.findById(id);
+
+    if (!client) {
+      throw new AppError({
+        status: 404,
+        code: 'CLIENT_NOT_FOUND',
+        message: 'Client not found.',
+      });
+    }
+
+    return toClientProfile(client);
+  }
+
+  async findClientByEmail(email: string): Promise<ClientProfile | null> {
+    const client = await this.repository.findByEmailNormalized(normalizeEmail(email));
+    return client ? toClientProfile(client) : null;
+  }
+
+  async listClients(): Promise<ClientProfile[]> {
+    const rows = await this.repository.list();
+    return rows.map(toClientProfile);
+  }
+}
