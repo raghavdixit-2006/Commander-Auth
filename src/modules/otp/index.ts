@@ -4,6 +4,7 @@ import type { Redis } from 'ioredis';
 import type { AuthGuard } from '../../platform/auth-context.js';
 import type { OutboxHandoff } from '../../platform/delivery.js';
 import type { AppInstance } from '../../platform/fastify.js';
+import type { UsageRecorder } from '../../platform/usage.js';
 import { createOutboxHandoff } from './internal/handoff.js';
 import { DrizzleOtpRepository } from './internal/repository.js';
 import { registerOtpRoutes } from './internal/routes.js';
@@ -31,6 +32,8 @@ export interface CreateOtpModuleOptions {
   encryptionKey: string;
   limits: OtpLimits;
   outbox?: OutboxOptions;
+  /** Fire-and-forget usage events; failures are reported, never surfaced. */
+  recordUsage?: UsageRecorder;
   now?: () => Date;
   onError?: (error: unknown, context: string) => void;
 }
@@ -56,6 +59,7 @@ export function createOtpModule(options: CreateOtpModuleOptions): OtpModule {
     hmacSecretVersion: options.hmacSecretVersion,
     encryptionKey: options.encryptionKey,
     limits: options.limits,
+    ...(options.recordUsage !== undefined ? { recordUsage: options.recordUsage } : {}),
     ...(options.now !== undefined ? { now: options.now } : {}),
     ...(options.onError !== undefined ? { onError: options.onError } : {}),
   });

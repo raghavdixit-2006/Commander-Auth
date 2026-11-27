@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import { createAuthModule } from './modules/auth/index.js';
 import { createClientsModule } from './modules/clients/index.js';
 import { createOtpModule } from './modules/otp/index.js';
+import { createUsageModule } from './modules/usage/index.js';
 import { loadConfig } from './platform/config.js';
 import { createDatabase } from './platform/db.js';
 import { registerErrorHandlers } from './platform/errors.js';
@@ -24,6 +25,7 @@ async function main(): Promise<void> {
   const database = createDatabase(config, logger);
   const redis = createRedis(config, logger);
   const clients = createClientsModule(database.db);
+  const usage = createUsageModule({ db: database.db });
 
   const otp = createOtpModule({
     db: database.db,
@@ -40,6 +42,7 @@ async function main(): Promise<void> {
       emailPerHour: config.OTP_RATE_LIMIT_EMAIL_PER_HOUR,
       ipPerMinute: config.OTP_RATE_LIMIT_IP_PER_MINUTE,
     },
+    recordUsage: (event) => usage.service.record(event),
     onError: (error, context) => logger.error({ err: error, context }, 'otp side effect failed'),
   });
 
@@ -67,6 +70,7 @@ async function main(): Promise<void> {
   });
   clients.registerRoutes(app, { authenticate: auth.authenticate });
   otp.registerRoutes(app, { authenticate: auth.authenticate });
+  usage.registerRoutes(app, { authenticate: auth.authenticate });
 
   let shuttingDown = false;
   const shutdown = async (signal: NodeJS.Signals): Promise<void> => {

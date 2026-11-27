@@ -19,6 +19,7 @@ import type {
   DeliveryPayload,
   OutboxHandoff,
 } from '../../src/platform/delivery.js';
+import type { UsageEvent } from '../../src/platform/usage.js';
 
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 const CLIENT_ID = '00000000-0000-4000-8000-000000000001';
@@ -203,6 +204,7 @@ function build(overrides: Partial<DeliveryLimits> = {}) {
   const provider = new FakeProvider();
   const limited: DeliveryLimits = { ...LIMITS, ...overrides };
   let current = NOW;
+  const usage: UsageEvent[] = [];
 
   const worker = new DeliveryWorker({
     handoff,
@@ -213,6 +215,9 @@ function build(overrides: Partial<DeliveryLimits> = {}) {
     defaultBrandName: 'OTPaaS',
     getBranding: async (clientId) =>
       clientId === CLIENT_ID ? { name: 'Acme', brandColor: '#123456' } : null,
+    recordUsage: async (event) => {
+      usage.push(event);
+    },
     now: () => current,
   });
 
@@ -221,6 +226,7 @@ function build(overrides: Partial<DeliveryLimits> = {}) {
     handoff,
     repository,
     provider,
+    usage,
     advance(seconds: number) {
       current = new Date(current.getTime() + seconds * 1000);
     },
@@ -229,7 +235,7 @@ function build(overrides: Partial<DeliveryLimits> = {}) {
 
 describe('DeliveryWorker', () => {
   it('hands off an outbox row and sends the branded email', async () => {
-    const { worker, handoff, repository, provider } = build();
+    const { worker, handoff, repository, provider, usage } = build();
     const claim = claimed();
     handoff.queue.push(claim);
 
@@ -247,6 +253,9 @@ describe('DeliveryWorker', () => {
     expect(provider.sent).toHaveLength(1);
     expect(provider.sent[0]?.to).toBe('user@example.test');
     expect(provider.sent[0]?.subject).toBe('123456 is your Acme verification code');
+    expect(usage).toEqual([
+      { clientId: CLIENT_ID, type: 'email.sent', verificationId: VERIFICATION_ID },
+    ]);
   });
 
   it('does not send when the code was used or rotated before completion', async () => {
@@ -290,7 +299,7 @@ describe('DeliveryWorker', () => {
   });
 
   it('marks the delivery dead once provider attempts are exhausted', async () => {
-    const { worker, handoff, repository, provider } = build({ maxAttempts: 1 });
+    const { worker, handoff, repository, provider, usage } = build({ maxAttempts: 1 });
     handoff.queue.push(claimed());
     provider.failNext = true;
 
@@ -299,6 +308,9 @@ describe('DeliveryWorker', () => {
     expect(result.failed).toBe(1);
     expect(repository.only().status).toBe('DEAD');
     expect(repository.only().lastError).toBe('provider down');
+    expect(usage).toEqual([
+      { clientId: CLIENT_ID, type: 'email.failed', verificationId: VERIFICATION_ID },
+    ]);
   });
 
   it('returns the outbox row to the queue when persisting the delivery fails', async () => {

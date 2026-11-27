@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GenerateOtpInput } from '../../src/modules/otp/internal/schema.js';
 import { type OtpLimits, OtpService } from '../../src/modules/otp/internal/service.js';
+import type { UsageEvent } from '../../src/platform/usage.js';
 import { FakeChallengeStore, FakeOtpRepository } from '../support/fake-otp.js';
 
 const HMAC_SECRET = 'test-otp-hmac-secret-at-least-32-chars';
@@ -23,6 +24,7 @@ const LIMITS: OtpLimits = {
 function build(overrides: Partial<OtpLimits> = {}, clock: () => Date = () => NOW) {
   const store = new FakeChallengeStore(clock);
   const repository = new FakeOtpRepository(clock);
+  const usage: UsageEvent[] = [];
   const service = new OtpService({
     repository,
     store,
@@ -30,10 +32,13 @@ function build(overrides: Partial<OtpLimits> = {}, clock: () => Date = () => NOW
     hmacSecretVersion: 1,
     encryptionKey: ENCRYPTION_KEY,
     limits: { ...LIMITS, ...overrides },
+    recordUsage: async (event) => {
+      usage.push(event);
+    },
     now: clock,
   });
 
-  return { service, store, repository, clock };
+  return { service, store, repository, clock, usage };
 }
 
 async function currentCode(service: OtpService): Promise<string> {
@@ -318,6 +323,40 @@ describe('OtpService.verify', () => {
       status: 400,
       code: 'VALIDATION_ERROR',
     });
+  });
+});
+
+describe('OtpService usage events', () => {
+  it('records generated, resent, and verified events once each', async () => {
+    const { service, usage } = build();
+    const created = await service.generate({ email: 'user@example.test' }, CONTEXT);
+
+    await service.resend({ verificationId: created.id }, CONTEXT);
+
+    const code = await currentCode(service);
+    await service.verify({ verificationId: created.id, code }, CONTEXT);
+    // Idempotent retry must not count as a second verification.
+    await service.verify({ verificationId: created.id, code }, CONTEXT);
+
+    expect(usage.map((event) => event.type)).toEqual([
+      'otp.generated',
+      'otp.resent',
+      'otp.verified',
+    ]);
+    expect(usage.every((event) => event.clientId === CLIENT_ID)).toBe(true);
+    expect(usage.every((event) => event.verificationId === created.id)).toBe(true);
+  });
+
+  it('does not record a failed verification', async () => {
+    const { service, usage } = build();
+    const created = await service.generate({ email: 'user@example.test' }, CONTEXT);
+    const code = await currentCode(service);
+
+    await expect(
+      service.verify({ verificationId: created.id, code: wrongCode(code) }, CONTEXT),
+    ).rejects.toMatchObject({ status: 401 });
+
+    expect(usage.map((event) => event.type)).toEqual(['otp.generated']);
   });
 });
 

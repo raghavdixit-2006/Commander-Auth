@@ -2,6 +2,7 @@ import { hostname } from 'node:os';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Logger } from 'pino';
 import type { OutboxHandoff } from '../../platform/delivery.js';
+import type { UsageRecorder } from '../../platform/usage.js';
 import { createEmailProvider, type EmailProviderConfig } from './internal/providers.js';
 import { DrizzleNotificationRepository } from './internal/repository.js';
 import { type BrandingLookup, type DeliveryLimits, DeliveryWorker } from './internal/worker.js';
@@ -14,6 +15,7 @@ export interface CreateNotificationModuleOptions {
   /** Sender name used when a tenant has no display name. */
   defaultBrandName: string;
   getBranding?: BrandingLookup;
+  recordUsage?: UsageRecorder;
   workerId?: string;
   logger?: Pick<Logger, 'info' | 'warn' | 'error'>;
   onError?: (error: unknown, context: string) => void;
@@ -43,6 +45,7 @@ export function createNotificationModule(
     workerId: options.workerId ?? `${hostname()}:${process.pid}`,
     defaultBrandName: options.defaultBrandName,
     ...(options.getBranding !== undefined ? { getBranding: options.getBranding } : {}),
+    ...(options.recordUsage !== undefined ? { recordUsage: options.recordUsage } : {}),
     ...(options.logger !== undefined ? { logger: options.logger } : {}),
     ...(options.onError !== undefined ? { onError: options.onError } : {}),
     ...(options.now !== undefined ? { now: options.now } : {}),

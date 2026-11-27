@@ -207,6 +207,35 @@ code, the expiry time, and the tenant's display name, logo, and brand color.
 Local mail is visible at http://localhost:8025. In production, set
 `EMAIL_FROM` to an address on a domain verified with Resend.
 
+## Usage
+
+Every generate, resend, verify, and delivered/failed email appends an event to
+`usage.events`. Recording is fail-open: if the metrics insert fails, the OTP
+request or delivery still succeeds. Events are denormalised and never joined
+back to other modules' tables.
+
+| Endpoint                | Scope        | Purpose                                   |
+| ----------------------- | ------------ | ----------------------------------------- |
+| `GET /v1/usage/summary` | `usage:read` | Event counts for the authenticated tenant |
+
+```jsonc
+// GET /v1/usage/summary?from=2026-01-01&to=2026-01-31
+// `from` defaults to 30 days before `to`; the window cannot exceed a year.
+{
+  "clientId": "…",
+  "from": "2026-01-01T00:00:00.000Z",
+  "to": "2026-01-31T00:00:00.000Z",
+  "total": 11,
+  "counts": {
+    "otp.generated": 4,
+    "otp.resent": 0,
+    "otp.verified": 3,
+    "email.sent": 4,
+    "email.failed": 0
+  }
+}
+```
+
 ## Status
 
 - [x] Phase 1 — foundation: config, compose, logging, error format, health checks
@@ -214,6 +243,7 @@ Local mail is visible at http://localhost:8025. In production, set
 - [x] Phase 3 — auth: API keys, scopes, revocation, `GET /v1/clients/me`
 - [x] Phase 4 — otp: generate, resend, verify, status, Redis Lua, encrypted outbox
 - [x] Phase 5 — delivery: Mailpit/Resend, branded templates, outbox worker, retries
+- [x] Phase 6 — usage: event log, tenant-scoped summary, fire-and-forget recording
 - [ ] Phase 4 — otp: generate, resend, verify, Redis Lua, outbox
 - [ ] Phase 5 — notification: Mailpit, Resend, retries
 - [ ] Phase 6 — usage: event recording and queries

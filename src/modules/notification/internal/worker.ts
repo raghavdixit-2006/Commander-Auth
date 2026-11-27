@@ -1,5 +1,6 @@
 import type { Logger } from 'pino';
 import type { OutboxHandoff } from '../../../platform/delivery.js';
+import type { UsageEventType, UsageRecorder } from '../../../platform/usage.js';
 import type { EmailProvider } from './providers.js';
 import type { NotificationRepository } from './repository.js';
 import type { DeliveryRow } from './schema.js';
@@ -28,6 +29,7 @@ export interface DeliveryWorkerOptions {
   /** Used when a tenant has no branding or cannot be resolved. */
   defaultBrandName: string;
   getBranding?: BrandingLookup;
+  recordUsage?: UsageRecorder;
   logger?: Pick<Logger, 'info' | 'warn' | 'error'>;
   onError?: (error: unknown, context: string) => void;
   now?: () => Date;
@@ -63,6 +65,7 @@ export class DeliveryWorker {
   private readonly workerId: string;
   private readonly defaultBrandName: string;
   private readonly getBranding: BrandingLookup;
+  private readonly recordUsage: UsageRecorder;
   private readonly logger?: Pick<Logger, 'info' | 'warn' | 'error'>;
   private readonly onError: (error: unknown, context: string) => void;
   private readonly now: () => Date;
@@ -77,6 +80,7 @@ export class DeliveryWorker {
     this.workerId = options.workerId;
     this.defaultBrandName = options.defaultBrandName;
     this.getBranding = options.getBranding ?? (async () => null);
+    this.recordUsage = options.recordUsage ?? (async () => {});
     this.logger = options.logger;
     this.onError = options.onError ?? (() => {});
     this.now = options.now ?? (() => new Date());
@@ -203,6 +207,7 @@ export class DeliveryWorker {
       const now = this.now();
 
       await this.repository.markSent(row.id, result.id, now);
+      this.emitUsage(row, 'email.sent');
       this.logger?.info(
         {
           deliveryId: row.id,
@@ -222,6 +227,10 @@ export class DeliveryWorker {
 
       await this.repository.markAttemptFailed(row.id, describe(error), dead, nextAttemptAt, now);
 
+      if (dead) {
+        this.emitUsage(row, 'email.failed');
+      }
+
       this.onError(error, 'send otp email');
       this.logger?.warn(
         {
@@ -237,6 +246,16 @@ export class DeliveryWorker {
 
       return 'failed';
     }
+  }
+
+  private emitUsage(row: DeliveryRow, type: UsageEventType): void {
+    void this.recordUsage({
+      clientId: row.clientId,
+      type,
+      verificationId: row.verificationId,
+    }).catch((error: unknown) => {
+      this.onError(error, 'record usage event');
+    });
   }
 
   private backoffSeconds(attempts: number): number {

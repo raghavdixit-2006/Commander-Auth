@@ -29,6 +29,13 @@
       "when": 1795763584749,
       "tag": "0003_big_maelstrom",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795764474555,
+      "tag": "0004_shallow_expediter",
+      "breakpoints": true
     }
   ]
 }

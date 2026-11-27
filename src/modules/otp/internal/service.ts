@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { normalizeEmail } from '../../../platform/email.js';
 import { AppError } from '../../../platform/errors.js';
+import type { UsageEventType, UsageRecorder } from '../../../platform/usage.js';
 import { generateOtpCode, hashOtpCode } from './code.js';
 import { decryptPayload, encryptPayload } from './crypto.js';
 import type { OtpRepository } from './repository.js';
@@ -35,6 +36,7 @@ export interface OtpServiceOptions {
   hmacSecretVersion: number;
   encryptionKey: string;
   limits: OtpLimits;
+  recordUsage?: UsageRecorder;
   now?: () => Date;
   onError?: (error: unknown, context: string) => void;
 }
@@ -140,6 +142,7 @@ export class OtpService {
   private readonly hmacSecretVersion: number;
   private readonly encryptionKey: string;
   private readonly limits: OtpLimits;
+  private readonly recordUsage: UsageRecorder;
   private readonly now: () => Date;
   private readonly onError: (error: unknown, context: string) => void;
 
@@ -150,6 +153,7 @@ export class OtpService {
     this.hmacSecretVersion = options.hmacSecretVersion;
     this.encryptionKey = options.encryptionKey;
     this.limits = options.limits;
+    this.recordUsage = options.recordUsage ?? (async () => {});
     this.now = options.now ?? (() => new Date());
     this.onError = options.onError ?? (() => {});
   }
@@ -208,6 +212,8 @@ export class OtpService {
         }),
       });
 
+      this.emitUsage(row.clientId, 'otp.generated', row.id);
+
       return toView(row, now);
     } catch (error) {
       await this.store.remove(id).catch((cleanupError: unknown) => {
@@ -216,7 +222,6 @@ export class OtpService {
       throw error;
     }
   }
-
   /**
    * Rotate the code inside an existing verification. The previous challenge is
    * invalidated, the previous pending email is superseded, and attempts reset.
@@ -302,6 +307,8 @@ export class OtpService {
       ttlSeconds: this.limits.ttlSeconds,
     });
 
+    this.emitUsage(existing.clientId, 'otp.resent', existing.id);
+
     return toView(outcome.verification, now);
   }
 
@@ -349,6 +356,8 @@ export class OtpService {
         );
 
         if (verified) {
+          this.emitUsage(verified.clientId, 'otp.verified', verified.id);
+
           return { ...toView(verified, now), attemptsRemaining: outcome.remaining };
         }
 
@@ -474,6 +483,12 @@ export class OtpService {
       const windowEnd = (bucket + 1) * windowMs;
       throw rateLimited(message, Math.ceil((windowEnd - now.getTime()) / 1000));
     }
+  }
+
+  private emitUsage(clientId: string, type: UsageEventType, verificationId: string): void {
+    void this.recordUsage({ clientId, type, verificationId }).catch((error: unknown) => {
+      this.onError(error, 'record usage event');
+    });
   }
 
   private encryptDeliveryPayload(input: {

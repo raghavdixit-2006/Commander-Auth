@@ -3,6 +3,7 @@ import { loadEnvFile } from 'node:process';
 import { createClientsModule } from './modules/clients/index.js';
 import { createNotificationModule } from './modules/notification/index.js';
 import { createOtpModule } from './modules/otp/index.js';
+import { createUsageModule } from './modules/usage/index.js';
 import { loadConfig } from './platform/config.js';
 import { createDatabase } from './platform/db.js';
 import { createLogger } from './platform/logger.js';
@@ -20,6 +21,7 @@ async function main(): Promise<void> {
   const redis = createRedis(config, logger);
 
   const clients = createClientsModule(database.db);
+  const usage = createUsageModule({ db: database.db });
 
   const otp = createOtpModule({
     db: database.db,
@@ -40,6 +42,7 @@ async function main(): Promise<void> {
       maxAttempts: config.OUTBOX_MAX_ATTEMPTS,
       leaseSeconds: config.OUTBOX_LEASE_SECONDS,
     },
+    recordUsage: (event) => usage.service.record(event),
     onError: (error, context) => logger.error({ err: error, context }, 'otp side effect failed'),
   });
 
@@ -62,6 +65,7 @@ async function main(): Promise<void> {
       pollIntervalMs: config.WORKER_POLL_INTERVAL_MS,
     },
     defaultBrandName: config.EMAIL_FROM_NAME,
+    recordUsage: (event) => usage.service.record(event),
     getBranding: async (clientId) => {
       const client = await clients.service.findClientById(clientId);
 
