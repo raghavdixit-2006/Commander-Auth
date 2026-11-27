@@ -47,6 +47,26 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...validEnv, OTP_ENCRYPTION_KEY: 'not-hex' })).toThrow(ConfigError);
   });
 
+  it('defaults to the local Mailpit provider', () => {
+    const config = loadConfig(validEnv);
+
+    expect(config.EMAIL_PROVIDER).toBe('mailpit');
+    expect(config.MAILPIT_API_URL).toBe('http://127.0.0.1:8025');
+    expect(config.WORKER_POLL_INTERVAL_MS).toBe(2_000);
+  });
+
+  it('requires a Resend API key when Resend is selected', () => {
+    expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend' })).toThrow(ConfigError);
+    expect(
+      loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_test' })
+        .EMAIL_PROVIDER,
+    ).toBe('resend');
+  });
+
+  it('rejects an unknown email provider', () => {
+    expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'smtp' })).toThrow(ConfigError);
+  });
+
   it('reports which variable failed', () => {
     try {
       loadConfig({ REDIS_URL: validEnv.REDIS_URL });

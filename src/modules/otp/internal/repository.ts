@@ -1,4 +1,4 @@
-import { and, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import {
   type OutboxRow,
@@ -61,6 +61,50 @@ export interface OtpRepository {
    */
   rotateForResend(input: RotateForResendRecord): Promise<ResendOutcome>;
   listPendingOutbox(limit: number): Promise<OutboxRow[]>;
+  /**
+   * Claims available rows for the notification handoff. `SKIP LOCKED` lets
+   * several worker processes run without stepping on each other; the lease
+   * timestamp lets a crashed worker's rows be reclaimed.
+   */
+  claimOutbox(
+    workerId: string,
+    limit: number,
+    now: Date,
+    leaseSeconds: number,
+  ): Promise<OutboxRow[]>;
+  /** Returns false when the row was superseded before it could be completed. */
+  markOutboxSent(id: string, now: Date): Promise<boolean>;
+  /**
+   * Returns a claimed row to the queue, or marks it `DEAD` once it has been
+   * claimed `maxAttempts` times.
+   */
+  releaseOutbox(
+    id: string,
+    error: string,
+    availableAt: Date,
+    now: Date,
+    maxAttempts: number,
+  ): Promise<void>;
+  markOutboxDead(id: string, error: string, now: Date): Promise<void>;
+}
+
+/** Raw SQL (`FOR UPDATE`) returns snake_case columns; normalise them once. */
+function mapOutboxRow(row: Record<string, unknown>): OutboxRow {
+  return {
+    id: row.id as string,
+    verificationId: row.verification_id as string,
+    eventType: row.event_type as string,
+    payloadEncrypted: row.payload_encrypted as string,
+    status: row.status as OutboxRow['status'],
+    attempts: Number(row.attempts),
+    availableAt: new Date(row.available_at as string | Date),
+    claimedAt: row.claimed_at ? new Date(row.claimed_at as string | Date) : null,
+    claimedBy: (row.claimed_by as string | null) ?? null,
+    sentAt: row.sent_at ? new Date(row.sent_at as string | Date) : null,
+    lastError: (row.last_error as string | null) ?? null,
+    createdAt: new Date(row.created_at as string | Date),
+    updatedAt: new Date(row.updated_at as string | Date),
+  };
 }
 
 export class DrizzleOtpRepository implements OtpRepository {
@@ -153,7 +197,9 @@ export class DrizzleOtpRepository implements OtpRepository {
       await tx
         .update(otpOutbox)
         .set({ status: 'SUPERSEDED', updatedAt: now })
-        .where(and(eq(otpOutbox.verificationId, id), eq(otpOutbox.status, 'PENDING')));
+        .where(
+          and(eq(otpOutbox.verificationId, id), inArray(otpOutbox.status, ['PENDING', 'CLAIMED'])),
+        );
 
       return row;
     });
@@ -232,7 +278,12 @@ export class DrizzleOtpRepository implements OtpRepository {
       await tx
         .update(otpOutbox)
         .set({ status: 'SUPERSEDED', updatedAt: input.now })
-        .where(and(eq(otpOutbox.verificationId, input.id), eq(otpOutbox.status, 'PENDING')));
+        .where(
+          and(
+            eq(otpOutbox.verificationId, input.id),
+            inArray(otpOutbox.status, ['PENDING', 'CLAIMED']),
+          ),
+        );
 
       await tx.insert(otpOutbox).values({
         verificationId: input.id,
@@ -250,5 +301,76 @@ export class DrizzleOtpRepository implements OtpRepository {
       .where(eq(otpOutbox.status, 'PENDING'))
       .orderBy(otpOutbox.createdAt)
       .limit(limit);
+  }
+
+  async claimOutbox(
+    workerId: string,
+    limit: number,
+    now: Date,
+    leaseSeconds: number,
+  ): Promise<OutboxRow[]> {
+    const leaseCutoff = new Date(now.getTime() - leaseSeconds * 1000);
+
+    // Raw SQL because the row selection needs FOR UPDATE SKIP LOCKED, which
+    // Drizzle's query builder does not express.
+    const result = await this.db.execute(sql`
+      with claimed as (
+        select id
+        from otp.otp_outbox
+        where (status = 'PENDING' and available_at <= ${now})
+           or (status = 'CLAIMED' and claimed_at < ${leaseCutoff})
+        order by available_at
+        limit ${limit}
+        for update skip locked
+      )
+      update otp.otp_outbox as o
+      set status = 'CLAIMED',
+          claimed_at = ${now},
+          claimed_by = ${workerId},
+          attempts = o.attempts + 1,
+          updated_at = ${now}
+      from claimed
+      where o.id = claimed.id
+      returning o.*
+    `);
+
+    return result.rows.map(mapOutboxRow);
+  }
+
+  async markOutboxSent(id: string, now: Date): Promise<boolean> {
+    const rows = await this.db
+      .update(otpOutbox)
+      .set({ status: 'SENT', sentAt: now, updatedAt: now })
+      .where(and(eq(otpOutbox.id, id), eq(otpOutbox.status, 'CLAIMED')))
+      .returning({ id: otpOutbox.id });
+
+    return rows.length > 0;
+  }
+
+  async releaseOutbox(
+    id: string,
+    error: string,
+    availableAt: Date,
+    now: Date,
+    maxAttempts: number,
+  ): Promise<void> {
+    await this.db
+      .update(otpOutbox)
+      .set({
+        status: sql`case when ${otpOutbox.attempts} >= ${maxAttempts} then 'DEAD' else 'PENDING' end`,
+        lastError: error,
+        availableAt,
+        claimedAt: null,
+        claimedBy: null,
+        updatedAt: now,
+      })
+      .where(and(eq(otpOutbox.id, id), eq(otpOutbox.status, 'CLAIMED')));
+  }
+
+  async markOutboxDead(id: string, error: string, now: Date): Promise<void> {
+    await this.db
+      .update(otpOutbox)
+      .set({ status: 'DEAD', lastError: error, updatedAt: now })
+      .where(and(eq(otpOutbox.id, id), inArray(otpOutbox.status, ['PENDING', 'CLAIMED'])));
   }
 }

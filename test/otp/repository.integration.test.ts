@@ -227,4 +227,88 @@ describe('DrizzleOtpRepository (integration)', () => {
 
     expect(pending.map((row) => row.verificationId)).toEqual([first.id]);
   });
+
+  it('claims outbox rows once and leases them to the worker', async () => {
+    const created = await repository.createWithOutbox(newVerification());
+    const now = new Date();
+
+    const claimed = await repository.claimOutbox('worker-1', 10, now, 60);
+
+    expect(claimed).toHaveLength(1);
+    expect(claimed[0]?.id).toBeDefined();
+    expect(claimed[0]?.status).toBe('CLAIMED');
+    expect(claimed[0]?.attempts).toBe(1);
+    expect(claimed[0]?.claimedBy).toBe('worker-1');
+    expect(claimed[0]?.verificationId).toBe(created.id);
+
+    // A live lease hides the row from other workers.
+    expect(await repository.claimOutbox('worker-2', 10, now, 60)).toHaveLength(0);
+
+    // Once the lease lapses, the row is reclaimed and its attempt count grows.
+    const later = new Date(now.getTime() + 61_000);
+    const reclaimed = await repository.claimOutbox('worker-2', 10, later, 60);
+
+    expect(reclaimed).toHaveLength(1);
+    expect(reclaimed[0]?.attempts).toBe(2);
+    expect(reclaimed[0]?.claimedBy).toBe('worker-2');
+  });
+
+  it('completes a claim only once and only from CLAIMED', async () => {
+    await repository.createWithOutbox(newVerification());
+    const now = new Date();
+    const [claim] = await repository.claimOutbox('worker-1', 10, now, 60);
+
+    expect(claim).toBeDefined();
+    expect(await repository.markOutboxSent(claim?.id ?? '', now)).toBe(true);
+    expect(await repository.markOutboxSent(claim?.id ?? '', now)).toBe(false);
+
+    const sent = await pool.query('select status, sent_at from otp.otp_outbox where id = $1', [
+      claim?.id,
+    ]);
+    expect(sent.rows[0]).toMatchObject({ status: 'SENT' });
+    expect(sent.rows[0].sent_at).not.toBeNull();
+  });
+
+  it('releases a claim with backoff and gives up after max attempts', async () => {
+    await repository.createWithOutbox(newVerification());
+    const now = new Date();
+    const first = await repository.claimOutbox('worker-1', 10, now, 60);
+
+    await repository.releaseOutbox(
+      first[0]?.id ?? '',
+      'handoff failed',
+      new Date(now.getTime() + 5_000),
+      now,
+      3,
+    );
+
+    const released = await pool.query(
+      'select status, attempts, last_error, available_at from otp.otp_outbox where id = $1',
+      [first[0]?.id],
+    );
+    expect(released.rows[0]).toMatchObject({ status: 'PENDING', attempts: 1 });
+
+    // Attempts 2 and 3 fail too; the third release gives up.
+    const retryAt = new Date(now.getTime() + 5_000);
+    const second = await repository.claimOutbox('worker-1', 10, retryAt, 60);
+    await repository.releaseOutbox(second[0]?.id ?? '', 'again', retryAt, retryAt, 3);
+
+    const third = await repository.claimOutbox('worker-1', 10, retryAt, 60);
+    await repository.releaseOutbox(third[0]?.id ?? '', 'last', retryAt, retryAt, 3);
+
+    const dead = await pool.query('select status, attempts from otp.otp_outbox where id = $1', [
+      first[0]?.id,
+    ]);
+    expect(dead.rows[0]).toMatchObject({ status: 'DEAD', attempts: 3 });
+  });
+
+  it('supersedes a claimed delivery when the code is verified', async () => {
+    const created = await repository.createWithOutbox(newVerification());
+    const now = new Date();
+
+    await repository.claimOutbox('worker-1', 10, now, 60);
+    await repository.markVerified(created.id, CLIENT_ID, 1, now);
+
+    expect(await outboxStatuses(created.id)).toEqual(['SUPERSEDED']);
+  });
 });

@@ -31,10 +31,12 @@ src/
 platform      <- everything
 clients       -> platform
 auth          -> clients    (status check per request; no cache in V1)
-notification  -> clients    (branding, cached)
-otp           -> notification (handoff only, via outbox)
-usage         <- everyone   (fire-and-forget)
+notification  -> clients    (branding lookup)
+otp           -> platform   (owns the outbox and the handoff adapter)
 ```
+
+The worker wires `otp.handoff` into `notification.worker` at the composition
+root; neither module imports the other's internals.
 
 ## Stack
 
@@ -57,7 +59,8 @@ usage         <- everyone   (fire-and-forget)
 ```powershell
 pnpm install
 docker compose up -d
-pnpm dev
+pnpm dev        # API in this terminal
+pnpm worker     # delivery worker in a second terminal
 ```
 
 | Service    | Address                              |
@@ -73,6 +76,7 @@ Copy `.env.example` to `.env` and adjust as needed. `.env` is gitignored.
 
 ```powershell
 pnpm dev              # start with watch mode
+pnpm worker           # start the delivery worker with watch mode
 pnpm typecheck        # tsc --noEmit
 pnpm lint             # biome check
 pnpm format           # biome check --write
@@ -80,6 +84,7 @@ pnpm test             # unit tests
 pnpm test:integration # Testcontainers suites (requires Docker)
 pnpm build            # compile to dist/
 pnpm start            # run the compiled build
+pnpm start:worker     # run the compiled delivery worker
 pnpm db:generate      # generate a migration from schema changes
 pnpm db:migrate       # apply migrations
 pnpm db:studio        # open Drizzle Studio
@@ -174,12 +179,41 @@ VERIFICATION_NOT_ACTIVE`, `404 VERIFICATION_NOT_FOUND` (also used for another
 tenant's id), and `429 RATE_LIMITED` with `Retry-After`. Verification is
 idempotent: verifying an already-verified challenge returns success.
 
+## Email delivery
+
+`pnpm worker` runs the delivery loop. It has two independently retrying
+stages, so a provider outage never blocks new OTP handoffs and a database
+hiccup never burns provider attempts.
+
+1. **Handoff** — claim an `otp.otp_outbox` row (`FOR UPDATE SKIP LOCKED`,
+   leased), copy its encrypted payload into `notification.email_deliveries`,
+   then complete the claim. A crash between steps is safe: the row is reclaimed
+   after the lease and the upsert is idempotent on `outbox_id`.
+2. **Send** — claim due deliveries, decrypt the payload in memory, render the
+   tenant-branded email, call the provider, and record the result. Failures
+   retry with exponential backoff (`EMAIL_RETRY_BASE_SECONDS` doubling, capped
+   at `EMAIL_RETRY_MAX_SECONDS`) until `EMAIL_MAX_ATTEMPTS`, then the delivery
+   is `DEAD`.
+
+If a code is verified or rotated while its delivery is queued or in flight,
+the delivery is marked `SUPERSEDED` and never sent. The email contains the
+code, the expiry time, and the tenant's display name, logo, and brand color.
+
+| Provider | When                     | Configuration                                       |
+| -------- | ------------------------ | --------------------------------------------------- |
+| Mailpit  | `EMAIL_PROVIDER=mailpit` | `MAILPIT_API_URL` (default `http://127.0.0.1:8025`) |
+| Resend   | `EMAIL_PROVIDER=resend`  | `RESEND_API_KEY`, verified sending domain           |
+
+Local mail is visible at http://localhost:8025. In production, set
+`EMAIL_FROM` to an address on a domain verified with Resend.
+
 ## Status
 
 - [x] Phase 1 — foundation: config, compose, logging, error format, health checks
 - [x] Phase 2 — clients: schema, migrations, repository, service, seed, tests
 - [x] Phase 3 — auth: API keys, scopes, revocation, `GET /v1/clients/me`
 - [x] Phase 4 — otp: generate, resend, verify, status, Redis Lua, encrypted outbox
+- [x] Phase 5 — delivery: Mailpit/Resend, branded templates, outbox worker, retries
 - [ ] Phase 4 — otp: generate, resend, verify, Redis Lua, outbox
 - [ ] Phase 5 — notification: Mailpit, Resend, retries
 - [ ] Phase 6 — usage: event recording and queries

@@ -11,6 +11,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import type { DeliveryPayload } from '../../../platform/delivery.js';
 
 /** One Postgres schema per module. Nothing outside `modules/otp` reads it. */
 export const otpSchema = pgSchema('otp');
@@ -145,12 +146,5 @@ export interface VerificationView {
   createdAt: string;
 }
 
-/** Decrypted outbox payload. Consumed by the notification worker in Phase 5. */
-export interface OtpDeliveryPayload {
-  verificationId: string;
-  clientId: string;
-  to: string;
-  code: string;
-  expiresAt: string;
-  metadata?: Record<string, string>;
-}
+/** Decrypted outbox payload. Consumed by the notification worker. */
+export type OtpDeliveryPayload = DeliveryPayload;

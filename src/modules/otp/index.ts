@@ -2,11 +2,21 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Redis } from 'ioredis';
 import type { AuthGuard } from '../../platform/auth-context.js';
+import type { OutboxHandoff } from '../../platform/delivery.js';
 import type { AppInstance } from '../../platform/fastify.js';
+import { createOutboxHandoff } from './internal/handoff.js';
 import { DrizzleOtpRepository } from './internal/repository.js';
 import { registerOtpRoutes } from './internal/routes.js';
 import { type OtpLimits, OtpService } from './internal/service.js';
 import { RedisChallengeStore } from './internal/store.js';
+
+/** Outbox handoff tuning. Defaults suit a single worker in local development. */
+export interface OutboxOptions {
+  /** Claims after this many attempts are marked DEAD (default 10). */
+  maxAttempts?: number;
+  /** Seconds a claim stays exclusive (default 60). */
+  leaseSeconds?: number;
+}
 
 /**
  * Public interface of the OTP module. The HTTP routes, the Redis challenge
@@ -20,12 +30,15 @@ export interface CreateOtpModuleOptions {
   /** 32-byte AES key, hex encoded. Encrypts outbox payloads at rest. */
   encryptionKey: string;
   limits: OtpLimits;
+  outbox?: OutboxOptions;
   now?: () => Date;
   onError?: (error: unknown, context: string) => void;
 }
 
 export interface OtpModule {
   service: OtpService;
+  /** Consumed by the delivery worker to move outbox rows into delivery. */
+  handoff: OutboxHandoff;
   registerRoutes<L extends FastifyBaseLogger>(
     app: AppInstance<L>,
     deps: { authenticate: AuthGuard },
@@ -47,8 +60,18 @@ export function createOtpModule(options: CreateOtpModuleOptions): OtpModule {
     ...(options.onError !== undefined ? { onError: options.onError } : {}),
   });
 
+  const handoff = createOutboxHandoff({
+    repository,
+    encryptionKey: options.encryptionKey,
+    maxAttempts: options.outbox?.maxAttempts ?? 10,
+    leaseSeconds: options.outbox?.leaseSeconds ?? 60,
+    ...(options.now !== undefined ? { now: options.now } : {}),
+    ...(options.onError !== undefined ? { onError: options.onError } : {}),
+  });
+
   return {
     service,
+    handoff,
     registerRoutes(app, deps) {
       registerOtpRoutes(app, { authenticate: deps.authenticate, service });
     },

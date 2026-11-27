@@ -1,33 +1,63 @@
 import { z } from 'zod';
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  HOST: z.string().min(1).default('0.0.0.0'),
-  PORT: z.coerce.number().int().positive().max(65535).default(8080),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  DATABASE_URL: z.url(),
-  REDIS_URL: z.url(),
-  // HMAC pepper applied to API key secrets before storage. A leaked database
-  // dump alone is then useless without this value. Rotating it invalidates
-  // existing keys; bump API_KEY_PEPPER_VERSION at the same time.
-  API_KEY_PEPPER: z.string().min(32, 'API_KEY_PEPPER must be at least 32 characters'),
-  API_KEY_PEPPER_VERSION: z.coerce.number().int().positive().default(1),
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    HOST: z.string().min(1).default('0.0.0.0'),
+    PORT: z.coerce.number().int().positive().max(65535).default(8080),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    DATABASE_URL: z.url(),
+    REDIS_URL: z.url(),
+    // HMAC pepper applied to API key secrets before storage. A leaked database
+    // dump alone is then useless without this value. Rotating it invalidates
+    // existing keys; bump API_KEY_PEPPER_VERSION at the same time.
+    API_KEY_PEPPER: z.string().min(32, 'API_KEY_PEPPER must be at least 32 characters'),
+    API_KEY_PEPPER_VERSION: z.coerce.number().int().positive().default(1),
 
-  // OTP engine. The HMAC secret keeps the code out of Redis in plaintext; the
-  // AES key encrypts the outbox payload (recipient + code) at rest.
-  OTP_HMAC_SECRET: z.string().min(32, 'OTP_HMAC_SECRET must be at least 32 characters'),
-  OTP_HMAC_SECRET_VERSION: z.coerce.number().int().positive().default(1),
-  OTP_ENCRYPTION_KEY: z
-    .string()
-    .regex(/^[0-9a-f]{64}$/, 'OTP_ENCRYPTION_KEY must be 32 bytes as 64 hex characters'),
-  OTP_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
-  OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
-  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).max(600).default(30),
-  OTP_MAX_RESENDS: z.coerce.number().int().min(0).max(10).default(3),
-  OTP_RATE_LIMIT_CLIENT_PER_MINUTE: z.coerce.number().int().min(1).default(60),
-  OTP_RATE_LIMIT_EMAIL_PER_HOUR: z.coerce.number().int().min(1).default(5),
-  OTP_RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).default(30),
-});
+    // OTP engine. The HMAC secret keeps the code out of Redis in plaintext; the
+    // AES key encrypts the outbox payload (recipient + code) at rest.
+    OTP_HMAC_SECRET: z.string().min(32, 'OTP_HMAC_SECRET must be at least 32 characters'),
+    OTP_HMAC_SECRET_VERSION: z.coerce.number().int().positive().default(1),
+    OTP_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/, 'OTP_ENCRYPTION_KEY must be 32 bytes as 64 hex characters'),
+    OTP_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+    OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
+    OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).max(600).default(30),
+    OTP_MAX_RESENDS: z.coerce.number().int().min(0).max(10).default(3),
+    OTP_RATE_LIMIT_CLIENT_PER_MINUTE: z.coerce.number().int().min(1).default(60),
+    OTP_RATE_LIMIT_EMAIL_PER_HOUR: z.coerce.number().int().min(1).default(5),
+    OTP_RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).default(30),
+
+    // Delivery. Mailpit is the local default; Resend is the production provider.
+    EMAIL_PROVIDER: z.enum(['mailpit', 'resend']).default('mailpit'),
+    EMAIL_FROM: z.email().default('no-reply@otpaas.local'),
+    EMAIL_FROM_NAME: z.string().min(1).default('OTPaaS'),
+    MAILPIT_API_URL: z.url().default('http://127.0.0.1:8025'),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    EMAIL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+    EMAIL_RETRY_BASE_SECONDS: z.coerce.number().int().min(1).max(600).default(5),
+    EMAIL_RETRY_MAX_SECONDS: z.coerce.number().int().min(1).max(3600).default(300),
+
+    // Worker loop and outbox claiming. Two leases: one for the outbox handoff,
+    // one for a provider send already in flight.
+    WORKER_POLL_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(2_000),
+    WORKER_BATCH_SIZE: z.coerce.number().int().min(1).max(200).default(20),
+    OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(10),
+    OUTBOX_LEASE_SECONDS: z.coerce.number().int().min(10).max(3600).default(60),
+    EMAIL_LEASE_SECONDS: z.coerce.number().int().min(10).max(3600).default(60),
+  })
+  .superRefine((env, ctx) => {
+    if (env.EMAIL_PROVIDER === 'resend' && !env.RESEND_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RESEND_API_KEY'],
+        message: 'RESEND_API_KEY is required when EMAIL_PROVIDER=resend',
+      });
+    }
+  });
 
 export type AppConfig = z.infer<typeof envSchema>;
 

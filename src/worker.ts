@@ -1,0 +1,116 @@
+import { existsSync } from 'node:fs';
+import { loadEnvFile } from 'node:process';
+import { createClientsModule } from './modules/clients/index.js';
+import { createNotificationModule } from './modules/notification/index.js';
+import { createOtpModule } from './modules/otp/index.js';
+import { loadConfig } from './platform/config.js';
+import { createDatabase } from './platform/db.js';
+import { createLogger } from './platform/logger.js';
+import { createRedis } from './platform/redis.js';
+
+// Same local-development convenience as the API entry point.
+if (existsSync('.env')) {
+  loadEnvFile('.env');
+}
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const logger = createLogger(config);
+  const database = createDatabase(config, logger);
+  const redis = createRedis(config, logger);
+
+  const clients = createClientsModule(database.db);
+
+  const otp = createOtpModule({
+    db: database.db,
+    redis,
+    hmacSecret: config.OTP_HMAC_SECRET,
+    hmacSecretVersion: config.OTP_HMAC_SECRET_VERSION,
+    encryptionKey: config.OTP_ENCRYPTION_KEY,
+    limits: {
+      ttlSeconds: config.OTP_TTL_SECONDS,
+      maxAttempts: config.OTP_MAX_ATTEMPTS,
+      resendCooldownSeconds: config.OTP_RESEND_COOLDOWN_SECONDS,
+      maxResends: config.OTP_MAX_RESENDS,
+      clientPerMinute: config.OTP_RATE_LIMIT_CLIENT_PER_MINUTE,
+      emailPerHour: config.OTP_RATE_LIMIT_EMAIL_PER_HOUR,
+      ipPerMinute: config.OTP_RATE_LIMIT_IP_PER_MINUTE,
+    },
+    outbox: {
+      maxAttempts: config.OUTBOX_MAX_ATTEMPTS,
+      leaseSeconds: config.OUTBOX_LEASE_SECONDS,
+    },
+    onError: (error, context) => logger.error({ err: error, context }, 'otp side effect failed'),
+  });
+
+  const notification = createNotificationModule({
+    db: database.db,
+    handoff: otp.handoff,
+    providerConfig: {
+      provider: config.EMAIL_PROVIDER,
+      fromEmail: config.EMAIL_FROM,
+      fromName: config.EMAIL_FROM_NAME,
+      mailpitApiUrl: config.MAILPIT_API_URL,
+      ...(config.RESEND_API_KEY !== undefined ? { resendApiKey: config.RESEND_API_KEY } : {}),
+    },
+    limits: {
+      batchSize: config.WORKER_BATCH_SIZE,
+      maxAttempts: config.EMAIL_MAX_ATTEMPTS,
+      retryBaseSeconds: config.EMAIL_RETRY_BASE_SECONDS,
+      retryMaxSeconds: config.EMAIL_RETRY_MAX_SECONDS,
+      leaseSeconds: config.EMAIL_LEASE_SECONDS,
+      pollIntervalMs: config.WORKER_POLL_INTERVAL_MS,
+    },
+    defaultBrandName: config.EMAIL_FROM_NAME,
+    getBranding: async (clientId) => {
+      const client = await clients.service.findClientById(clientId);
+
+      if (!client) {
+        return null;
+      }
+
+      return {
+        name: client.displayName ?? client.companyName,
+        logoUrl: client.logoUrl,
+        brandColor: client.brandColor,
+      };
+    },
+    logger,
+    onError: (error, context) => logger.error({ err: error, context }, 'notification error'),
+  });
+
+  logger.info(
+    {
+      provider: config.EMAIL_PROVIDER,
+      pollIntervalMs: config.WORKER_POLL_INTERVAL_MS,
+      batchSize: config.WORKER_BATCH_SIZE,
+    },
+    'delivery worker started',
+  );
+
+  notification.worker.start();
+
+  let shuttingDown = false;
+  const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
+    logger.info({ signal }, 'delivery worker shutting down');
+
+    try {
+      notification.worker.stop();
+      await database.pool.end();
+      redis.disconnect();
+      process.exit(0);
+    } catch (error) {
+      logger.error({ err: error }, 'error during shutdown');
+      process.exit(1);
+    }
+  };
+
+  process.once('SIGINT', () => void shutdown('SIGINT'));
+  process.once('SIGTERM', () => void shutdown('SIGTERM'));
+}
+
+await main();

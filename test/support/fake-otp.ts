@@ -243,9 +243,86 @@ export class FakeOtpRepository implements OtpRepository {
     return this.outbox.filter((row) => row.status === 'PENDING').slice(0, limit);
   }
 
+  async claimOutbox(
+    workerId: string,
+    limit: number,
+    now: Date,
+    leaseSeconds: number,
+  ): Promise<OutboxRow[]> {
+    const leaseCutoff = now.getTime() - leaseSeconds * 1000;
+    const rows = this.outbox
+      .filter(
+        (row) =>
+          (row.status === 'PENDING' && row.availableAt.getTime() <= now.getTime()) ||
+          (row.status === 'CLAIMED' &&
+            row.claimedAt !== null &&
+            row.claimedAt.getTime() < leaseCutoff),
+      )
+      .slice(0, limit);
+
+    for (const row of rows) {
+      row.status = 'CLAIMED';
+      row.claimedAt = now;
+      row.claimedBy = workerId;
+      row.attempts += 1;
+      row.updatedAt = now;
+    }
+
+    return rows;
+  }
+
+  async markOutboxSent(id: string, now: Date): Promise<boolean> {
+    const row = this.outbox.find((candidate) => candidate.id === id);
+
+    if (row?.status !== 'CLAIMED') {
+      return false;
+    }
+
+    row.status = 'SENT';
+    row.sentAt = now;
+    row.updatedAt = now;
+    return true;
+  }
+
+  async releaseOutbox(
+    id: string,
+    error: string,
+    availableAt: Date,
+    now: Date,
+    maxAttempts: number,
+  ): Promise<void> {
+    const row = this.outbox.find((candidate) => candidate.id === id);
+
+    if (row?.status !== 'CLAIMED') {
+      return;
+    }
+
+    row.status = row.attempts >= maxAttempts ? 'DEAD' : 'PENDING';
+    row.lastError = error;
+    row.availableAt = availableAt;
+    row.claimedAt = null;
+    row.claimedBy = null;
+    row.updatedAt = now;
+  }
+
+  async markOutboxDead(id: string, error: string, now: Date): Promise<void> {
+    const row = this.outbox.find((candidate) => candidate.id === id);
+
+    if (!row || (row.status !== 'PENDING' && row.status !== 'CLAIMED')) {
+      return;
+    }
+
+    row.status = 'DEAD';
+    row.lastError = error;
+    row.updatedAt = now;
+  }
+
   private supersede(verificationId: string, now: Date): void {
     for (const row of this.outbox) {
-      if (row.verificationId === verificationId && row.status === 'PENDING') {
+      if (
+        row.verificationId === verificationId &&
+        (row.status === 'PENDING' || row.status === 'CLAIMED')
+      ) {
         row.status = 'SUPERSEDED';
         row.updatedAt = now;
       }
