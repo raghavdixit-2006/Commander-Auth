@@ -321,6 +321,38 @@ describe('DrizzleOtpRepository (integration)', () => {
     expect(dead.rows[0]).toMatchObject({ status: 'DEAD', attempts: 3 });
   });
 
+  it('reports outbox backlog counts without disclosing payloads', async () => {
+    await repository.createWithOutbox(newVerification());
+    await repository.createWithOutbox(newVerification());
+
+    const backlog = await repository.backlog();
+
+    expect(backlog).toMatchObject({ pending: 2, claimed: 0, dead: 0 });
+    expect(backlog.oldestPendingAt).not.toBeNull();
+  });
+
+  it('purges terminal verifications and their outbox rows, but keeps pending ones', async () => {
+    const pending = await repository.createWithOutbox(newVerification());
+    const verified = await repository.createWithOutbox(newVerification());
+    const invalidated = await repository.createWithOutbox(newVerification());
+    const now = new Date();
+
+    await repository.markVerified(verified.id, CLIENT_ID, 1, now);
+    await repository.setStatus(invalidated.id, CLIENT_ID, 'INVALIDATED', now);
+
+    await pool.query(
+      "update otp.verifications set created_at = '2025-01-01T00:00:00Z' where id = any($1)",
+      [[verified.id, invalidated.id]],
+    );
+
+    expect(await repository.purgeBefore(now, 10)).toBe(2);
+    expect(await outboxCount(verified.id)).toBe(0);
+    expect(await outboxCount(invalidated.id)).toBe(0);
+
+    expect((await repository.findById(pending.id, CLIENT_ID))?.status).toBe('PENDING');
+    expect(await outboxCount(pending.id)).toBe(1);
+  });
+
   it('supersedes a claimed delivery when the code is verified', async () => {
     const created = await repository.createWithOutbox(newVerification());
     const now = new Date();

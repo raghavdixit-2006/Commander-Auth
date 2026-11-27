@@ -95,6 +95,8 @@ pnpm db:generate      # generate a migration from schema changes
 pnpm db:migrate       # apply migrations
 pnpm db:migrate:prod  # apply migrations from the compiled build (dist/migrate.js)
 pnpm db:studio        # open Drizzle Studio
+pnpm retention        # delete rows past the retention windows (one-shot job)
+pnpm ops:check        # heartbeat + outbox/delivery backlog snapshot; exit 1 if unhealthy
 pnpm docker:build     # build the container image (otpaas:local)
 pnpm docker:build:staging # build the container image (otpaas:staging)
 pnpm seed             # create the demo tenant (idempotent)
@@ -108,7 +110,8 @@ installation commonly occupies 5432 on Windows. Change the mapping in
 
 ## Container image
 
-The `Dockerfile` produces one production image that runs three commands:
+The `Dockerfile` produces one production image that runs the API, the worker,
+the migrator, and the two one-shot maintenance jobs:
 
 ```powershell
 docker build -t otpaas:local .
@@ -116,6 +119,8 @@ docker build -t otpaas:local .
 docker run --rm --env-file .env otpaas:local node dist/migrate.js  # migrations
 docker run --env-file .env -p 8080:8080 otpaas:local               # API (default CMD)
 docker run --env-file .env otpaas:local node dist/worker.js        # worker
+docker run --rm --env-file .env otpaas:local node dist/retention.js  # retention job
+docker run --rm --env-file .env otpaas:local node dist/ops-check.js  # liveness/backlog check
 ```
 
 The runtime stage is Node 24 Alpine with production dependencies only, runs as
@@ -291,6 +296,7 @@ back to other modules' tables.
 - [x] Phase 6 — usage: event log, tenant-scoped summary, fire-and-forget recording
 - [x] Phase 7 — hardening: OpenAPI, security headers, body limits, CI, docs
 - [x] Phase 8 — packaging: multi-stage image, compiled migration job, staging dry run
+- [x] Phase 9 — ops: retention jobs, worker heartbeat, heartbeat/backlog check
 
 Post-V1: tenant self-service dashboard, idempotency keys on generate/resend,
-retention jobs, and publishing the OpenAPI document as a build artifact.
+Prometheus metrics, and publishing the OpenAPI document as a build artifact.

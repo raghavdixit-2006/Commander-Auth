@@ -4,6 +4,7 @@ import type { Redis } from 'ioredis';
 import type { AuthGuard } from '../../platform/auth-context.js';
 import type { OutboxHandoff } from '../../platform/delivery.js';
 import type { AppInstance } from '../../platform/fastify.js';
+import type { OutboxBacklog } from '../../platform/ops.js';
 import type { UsageRecorder } from '../../platform/usage.js';
 import { createOutboxHandoff } from './internal/handoff.js';
 import { DrizzleOtpRepository } from './internal/repository.js';
@@ -79,6 +80,21 @@ export function createOtpModule(options: CreateOtpModuleOptions): OtpModule {
     registerRoutes(app, deps) {
       registerOtpRoutes(app, { authenticate: deps.authenticate, service });
     },
+  };
+}
+
+/** Out-of-band maintenance surface used by the retention and ops jobs. */
+export interface OtpMaintenance {
+  backlog(): Promise<OutboxBacklog>;
+  purgeBefore(cutoff: Date, limit: number): Promise<number>;
+}
+
+export function createOtpMaintenance(db: NodePgDatabase): OtpMaintenance {
+  const repository = new DrizzleOtpRepository(db);
+
+  return {
+    backlog: () => repository.backlog(),
+    purgeBefore: (cutoff, limit) => repository.purgeBefore(cutoff, limit),
   };
 }
 

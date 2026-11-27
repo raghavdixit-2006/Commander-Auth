@@ -69,4 +69,23 @@ describe('DrizzleUsageRepository (integration)', () => {
   it('treats an empty batch as a no-op', async () => {
     await expect(repository.insert([])).resolves.toBeUndefined();
   });
+
+  it('purges only events older than the cutoff, in batches', async () => {
+    await repository.insert([
+      { clientId: CLIENT_A, type: 'otp.generated', occurredAt: new Date('2025-12-01T00:00:00Z') },
+      { clientId: CLIENT_A, type: 'otp.generated', occurredAt: new Date('2025-12-02T00:00:00Z') },
+      { clientId: CLIENT_A, type: 'otp.generated', occurredAt: new Date('2025-12-03T00:00:00Z') },
+      { clientId: CLIENT_A, type: 'otp.generated', occurredAt: new Date('2026-01-05T00:00:00Z') },
+      { clientId: CLIENT_A, type: 'otp.generated', occurredAt: new Date('2026-01-06T00:00:00Z') },
+    ]);
+
+    const cutoff = new Date('2026-01-01T00:00:00Z');
+
+    expect(await repository.purgeBefore(cutoff, 2)).toBe(2);
+    expect(await repository.purgeBefore(cutoff, 2)).toBe(1);
+    expect(await repository.purgeBefore(cutoff, 2)).toBe(0);
+
+    const remaining = await pool.query('select count(*)::int as count from usage.events');
+    expect(remaining.rows[0].count).toBe(2);
+  });
 });

@@ -48,6 +48,10 @@ docker run --env-file .env -p 8080:8080 otpaas:local
 
 # Worker.
 docker run --env-file .env otpaas:local node dist/worker.js
+
+# One-shot maintenance jobs (run from cron / a scheduled task / a K8s Job).
+docker run --rm --env-file .env otpaas:local node dist/retention.js
+docker run --rm --env-file .env otpaas:local node dist/ops-check.js
 ```
 
 A Compose overlay for local staging/bundled runs:
@@ -164,6 +168,18 @@ Keep them in a secret manager. Rotating them has consequences — see
 | `OUTBOX_LEASE_SECONDS`     | `60`                    | Outbox claim lease                        |
 | `EMAIL_LEASE_SECONDS`      | `60`                    | In-flight provider-send lease             |
 
+### Ops and retention
+
+| Variable                       | Default | Notes                                              |
+| ------------------------------ | ------- | -------------------------------------------------- |
+| `WORKER_HEARTBEAT_SECONDS`     | `10`    | Heartbeat refresh; TTL is three intervals          |
+| `OPS_HEARTBEAT_STALE_SECONDS`  | `60`    | Ops check fails when the heartbeat is older        |
+| `OPS_BACKLOG_WARN_SECONDS`     | `300`   | Ops check fails when a pending outbox row is older |
+| `RETENTION_USAGE_DAYS`         | `90`    | `usage.events` window                              |
+| `RETENTION_DELIVERIES_DAYS`    | `30`    | `notification.email_deliveries` window             |
+| `RETENTION_VERIFICATIONS_DAYS` | `7`     | `otp.verifications` window                         |
+| `RETENTION_BATCH_SIZE`         | `1000`  | Rows deleted per batch, per table                  |
+
 ## Email provider
 
 ### Local (Mailpit)
@@ -222,6 +238,43 @@ migration is applied first.
 Do not run `db:generate` in production; generate migrations locally and review
 the SQL.
 
+## Retention
+
+`node dist/retention.js` (or `pnpm retention`) deletes old rows in batches and
+then exits. It is a scheduled job, not a service: run it nightly from cron, a
+platform scheduler, or a Kubernetes `CronJob`. It never runs from the API or
+worker.
+
+| Table                           | Window | Variable                       | Eligible rows                                  |
+| ------------------------------- | ------ | ------------------------------ | ---------------------------------------------- |
+| `usage.events`                  | 90 d   | `RETENTION_USAGE_DAYS`         | Every event older than the cutoff              |
+| `notification.email_deliveries` | 30 d   | `RETENTION_DELIVERIES_DAYS`    | `SENT`, `DEAD`, or `SUPERSEDED` older than it  |
+| `otp.verifications`             | 7 d    | `RETENTION_VERIFICATIONS_DAYS` | Terminal challenges (verified/expired/invalid) |
+
+Each pass deletes at most `RETENTION_BATCH_SIZE` rows per table (default 1000)
+and repeats until caught up, with a hard stop after 1,000 batches. Pending OTP
+challenges are never deleted; deleting a terminal verification also removes
+its outbox rows. Adjust the windows to match your data-retention policy.
+
+## Worker liveness and ops check
+
+The worker writes `otpaas:worker:heartbeat` to Redis every
+`WORKER_HEARTBEAT_SECONDS` (default 10) with a TTL of three intervals. With
+several worker replicas the key is shared; any live worker keeps it fresh.
+
+`node dist/ops-check.js` (or `pnpm ops:check`) reads that key and the outbox
+counts, prints a JSON snapshot, and exits non-zero when:
+
+- the heartbeat is missing or older than `OPS_HEARTBEAT_STALE_SECONDS`
+  (default 60), or
+- a `PENDING` outbox row is older than `OPS_BACKLOG_WARN_SECONDS`
+  (default 300).
+
+`DEAD` outbox or delivery rows are reported as warnings but do not fail the
+check, because they persist until retention and need a human decision. Run the
+check on a schedule and alert on a non-zero exit; use the JSON for dashboards
+if needed.
+
 ## Health checks
 
 The API exposes two probes (the image listens on `8080` by default):
@@ -236,8 +289,9 @@ Recommended probe settings:
 - Liveness: every 10 s, timeout 2 s, failure threshold 3.
 - Readiness: every 5 s, timeout 3 s, failure threshold 2.
 
-The worker has no HTTP server. Supervise its process and alert on repeated
-`delivery worker pass failed` log lines or a growing outbox backlog (see below).
+The worker has no HTTP server. Use process supervision plus the scheduled ops
+check, which combines its heartbeat with the outbox backlog. Also alert on
+repeated `delivery worker pass failed` log lines.
 
 ## Observability
 
@@ -343,11 +397,12 @@ active in Neon; deleting a file does not invalidate a credential.
 
 ## Known gaps
 
-- No retention job yet: `usage.events`, `notification.email_deliveries`, and
-  `otp.verifications` grow indefinitely. Add scheduled cleanup or partitioning
-  before volume makes it urgent.
-- The worker has no HTTP health endpoint; use process supervision plus backlog
-  alerts.
+- Retention is batch deletes, not partitioning. At very high volume, move the
+  three large tables to time-based partitions and drop partitions instead.
+- The worker has no HTTP health endpoint; liveness is the Redis heartbeat plus
+  the scheduled ops check.
+- No Prometheus metrics endpoint yet; the ops check emits a JSON snapshot that
+  a scheduler can scrape or forward.
 - Email delivery is at-least-once in the narrow crash window between the
   provider call and the acknowledgement.
 - OpenAPI generation is versioned with the build, not published as a separate

@@ -34,4 +34,17 @@ export function createUsageModule(options: CreateUsageModuleOptions): UsageModul
   };
 }
 
+/** Out-of-band maintenance surface used by the retention and ops jobs. */
+export interface UsageMaintenance {
+  purgeBefore(cutoff: Date, limit: number): Promise<number>;
+}
+
+export function createUsageMaintenance(db: NodePgDatabase): UsageMaintenance {
+  const repository = new DrizzleUsageRepository(db);
+
+  return {
+    purgeBefore: (cutoff, limit) => repository.purgeBefore(cutoff, limit),
+  };
+}
+
 export type { UsageSummary } from './internal/service.js';

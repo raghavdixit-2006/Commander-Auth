@@ -19,6 +19,10 @@ class FakeUsageRepository implements UsageRepository {
     this.lastQuery = { clientId, from, to };
     return this.counts;
   }
+
+  async purgeBefore(): Promise<number> {
+    return 0;
+  }
 }
 
 function build() {

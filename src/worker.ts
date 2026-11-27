@@ -7,6 +7,7 @@ import { createUsageModule } from './modules/usage/index.js';
 import { loadConfig } from './platform/config.js';
 import { createDatabase } from './platform/db.js';
 import { createLogger } from './platform/logger.js';
+import { WORKER_HEARTBEAT_KEY } from './platform/ops.js';
 import { createRedis } from './platform/redis.js';
 
 // Same local-development convenience as the API entry point.
@@ -94,6 +95,23 @@ async function main(): Promise<void> {
 
   notification.worker.start();
 
+  // Liveness for the ops check. The TTL is three intervals, so a crashed or
+  // wedged worker disappears instead of leaving a stale key behind.
+  const heartbeatIntervalMs = config.WORKER_HEARTBEAT_SECONDS * 1000;
+  const heartbeat = (): void => {
+    void redis
+      .set(WORKER_HEARTBEAT_KEY, new Date().toISOString(), 'PX', heartbeatIntervalMs * 3)
+      .catch((error: unknown) => logger.error({ err: error }, 'worker heartbeat failed'));
+  };
+  // The first command may race the initial connection (offline queue is off).
+  // Beat immediately only if already connected; otherwise let `ready` do it.
+  if (redis.status === 'ready') {
+    heartbeat();
+  } else {
+    redis.once('ready', heartbeat);
+  }
+  const heartbeatTimer = setInterval(heartbeat, heartbeatIntervalMs);
+
   let shuttingDown = false;
   const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
     if (shuttingDown) {
@@ -104,6 +122,7 @@ async function main(): Promise<void> {
 
     try {
       notification.worker.stop();
+      clearInterval(heartbeatTimer);
       await database.pool.end();
       redis.disconnect();
       process.exit(0);

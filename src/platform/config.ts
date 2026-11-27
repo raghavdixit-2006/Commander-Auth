@@ -60,6 +60,19 @@ const envSchema = z
     OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(10),
     OUTBOX_LEASE_SECONDS: z.coerce.number().int().min(10).max(3600).default(60),
     EMAIL_LEASE_SECONDS: z.coerce.number().int().min(10).max(3600).default(60),
+
+    // Worker liveness. The heartbeat is refreshed every interval with a TTL of
+    // three intervals; the ops check treats anything older as a dead worker.
+    WORKER_HEARTBEAT_SECONDS: z.coerce.number().int().min(2).max(300).default(10),
+    OPS_HEARTBEAT_STALE_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
+    OPS_BACKLOG_WARN_SECONDS: z.coerce.number().int().min(30).max(86_400).default(300),
+
+    // Retention. The job is run out-of-band (cron, scheduled task, K8s Job),
+    // never by the API or worker. Adjust windows to the local data policy.
+    RETENTION_USAGE_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+    RETENTION_DELIVERIES_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
+    RETENTION_VERIFICATIONS_DAYS: z.coerce.number().int().min(1).max(3650).default(7),
+    RETENTION_BATCH_SIZE: z.coerce.number().int().min(1).max(100_000).default(1_000),
   })
   .superRefine((env, ctx) => {
     if (env.EMAIL_PROVIDER === 'resend' && !env.RESEND_API_KEY) {

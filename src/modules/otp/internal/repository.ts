@@ -1,5 +1,6 @@
 import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { OutboxBacklog } from '../../../platform/ops.js';
 import {
   type OutboxRow,
   otpOutbox,
@@ -86,6 +87,13 @@ export interface OtpRepository {
     maxAttempts: number,
   ): Promise<void>;
   markOutboxDead(id: string, error: string, now: Date): Promise<void>;
+  /** Counts by status for the ops check; no payload is read. */
+  backlog(): Promise<OutboxBacklog>;
+  /**
+   * Deletes at most `limit` terminal verifications older than `cutoff`, plus
+   * their outbox rows. Pending challenges are always retained.
+   */
+  purgeBefore(cutoff: Date, limit: number): Promise<number>;
 }
 
 /** Raw SQL (`FOR UPDATE`) returns snake_case columns; normalise them once. */
@@ -372,5 +380,54 @@ export class DrizzleOtpRepository implements OtpRepository {
       .update(otpOutbox)
       .set({ status: 'DEAD', lastError: error, updatedAt: now })
       .where(and(eq(otpOutbox.id, id), inArray(otpOutbox.status, ['PENDING', 'CLAIMED'])));
+  }
+
+  async backlog(): Promise<OutboxBacklog> {
+    const result = await this.db.execute(sql`
+      select
+        count(*) filter (where status = 'PENDING')::int as pending,
+        count(*) filter (where status = 'CLAIMED')::int as claimed,
+        count(*) filter (where status = 'DEAD')::int as dead,
+        min(available_at) filter (where status = 'PENDING') as oldest_pending
+      from otp.otp_outbox
+    `);
+    const row = result.rows[0] as
+      | { pending: number; claimed: number; dead: number; oldest_pending: string | null }
+      | undefined;
+
+    return {
+      pending: Number(row?.pending ?? 0),
+      claimed: Number(row?.claimed ?? 0),
+      dead: Number(row?.dead ?? 0),
+      oldestPendingAt: row?.oldest_pending ? new Date(row.oldest_pending) : null,
+    };
+  }
+
+  async purgeBefore(cutoff: Date, limit: number): Promise<number> {
+    // One statement: select terminal verifications, delete their outbox rows,
+    // then delete the verifications. A data-modifying CTE runs exactly once
+    // even though `deleted_outbox` is not referenced by the final delete.
+    const result = await this.db.execute(sql`
+      with expired as (
+        select id
+        from otp.verifications
+        where created_at < ${cutoff}
+          and status in ('VERIFIED', 'EXPIRED', 'INVALIDATED')
+        order by created_at
+        limit ${limit}
+        for update skip locked
+      ), deleted_outbox as (
+        delete from otp.otp_outbox as o
+        using expired as e
+        where o.verification_id = e.id
+        returning o.id
+      )
+      delete from otp.verifications as v
+      using expired as e
+      where v.id = e.id
+      returning v.id
+    `);
+
+    return result.rows.length;
   }
 }

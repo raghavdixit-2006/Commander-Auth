@@ -154,6 +154,14 @@ class FakeRepository implements NotificationRepository {
     return this.rows.get(id) ?? null;
   }
 
+  async backlog() {
+    return { pending: 0, sending: 0, dead: 0, oldestPendingAt: null };
+  }
+
+  async purgeBefore(): Promise<number> {
+    return 0;
+  }
+
   only(): DeliveryRow {
     const [row] = [...this.rows.values()];
     if (!row) {

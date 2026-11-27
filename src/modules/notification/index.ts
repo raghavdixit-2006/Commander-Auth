@@ -2,6 +2,7 @@ import { hostname } from 'node:os';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Logger } from 'pino';
 import type { OutboxHandoff } from '../../platform/delivery.js';
+import type { DeliveryBacklog } from '../../platform/ops.js';
 import type { UsageRecorder } from '../../platform/usage.js';
 import { createEmailProvider, type EmailProviderConfig } from './internal/providers.js';
 import { DrizzleNotificationRepository } from './internal/repository.js';
@@ -52,6 +53,21 @@ export function createNotificationModule(
   });
 
   return { repository, worker };
+}
+
+/** Out-of-band maintenance surface used by the retention and ops jobs. */
+export interface NotificationMaintenance {
+  backlog(): Promise<DeliveryBacklog>;
+  purgeBefore(cutoff: Date, limit: number): Promise<number>;
+}
+
+export function createNotificationMaintenance(db: NodePgDatabase): NotificationMaintenance {
+  const repository = new DrizzleNotificationRepository(db);
+
+  return {
+    backlog: () => repository.backlog(),
+    purgeBefore: (cutoff, limit) => repository.purgeBefore(cutoff, limit),
+  };
 }
 
 export {

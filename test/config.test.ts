@@ -55,6 +55,18 @@ describe('loadConfig', () => {
     expect(config.WORKER_POLL_INTERVAL_MS).toBe(2_000);
   });
 
+  it('applies ops and retention defaults', () => {
+    const config = loadConfig(validEnv);
+
+    expect(config.WORKER_HEARTBEAT_SECONDS).toBe(10);
+    expect(config.OPS_HEARTBEAT_STALE_SECONDS).toBe(60);
+    expect(config.OPS_BACKLOG_WARN_SECONDS).toBe(300);
+    expect(config.RETENTION_USAGE_DAYS).toBe(90);
+    expect(config.RETENTION_DELIVERIES_DAYS).toBe(30);
+    expect(config.RETENTION_VERIFICATIONS_DAYS).toBe(7);
+    expect(config.RETENTION_BATCH_SIZE).toBe(1_000);
+  });
+
   it('requires a Resend API key when Resend is selected', () => {
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend' })).toThrow(ConfigError);
     expect(

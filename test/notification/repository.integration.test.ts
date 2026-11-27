@@ -161,4 +161,54 @@ describe('DrizzleNotificationRepository (integration)', () => {
 
     expect((await repository.findById(claimed?.id ?? ''))?.status).toBe('SUPERSEDED');
   });
+
+  it('reports backlog counts without reading payloads', async () => {
+    const now = new Date();
+    const dead = await repository.upsertFromOutbox(record(), now);
+    await repository.upsertFromOutbox(record(), now);
+    await repository.upsertFromOutbox(record(), now);
+    const waiting = await repository.upsertFromOutbox(record(), now);
+
+    // Claim three of four rows; the fourth stays PENDING.
+    await repository.claimDue('worker-1', 3, now, 60);
+    await pool.query("update notification.email_deliveries set status = 'DEAD' where id = $1", [
+      dead.id,
+    ]);
+
+    const backlog = await repository.backlog();
+
+    expect(backlog.pending).toBe(1);
+    expect(backlog.sending).toBe(2);
+    expect(backlog.dead).toBe(1);
+    expect(backlog.oldestPendingAt).not.toBeNull();
+    expect(waiting.id).toBeDefined();
+  });
+
+  it('purges terminal deliveries older than the cutoff but keeps pending ones', async () => {
+    const now = new Date();
+    const sent = await repository.upsertFromOutbox(record(), now);
+    const dead = await repository.upsertFromOutbox(record({ maxAttempts: 1 }), now);
+    const pending = await repository.upsertFromOutbox(record(), now);
+
+    await pool.query("update notification.email_deliveries set status = 'SENT' where id = $1", [
+      sent.id,
+    ]);
+    await pool.query("update notification.email_deliveries set status = 'DEAD' where id = $1", [
+      dead.id,
+    ]);
+
+    // The fake clock cannot set created_at through the repository; age the rows
+    // directly so the cutoff is deterministic.
+    await pool.query(
+      "update notification.email_deliveries set created_at = '2025-01-01T00:00:00Z'",
+    );
+
+    expect(await repository.purgeBefore(now, 10)).toBe(2);
+
+    const remaining = await pool.query(
+      'select id, status from notification.email_deliveries order by id',
+    );
+    expect(remaining.rows).toHaveLength(1);
+    expect(remaining.rows[0]).toMatchObject({ id: pending.id, status: 'PENDING' });
+  });
 });

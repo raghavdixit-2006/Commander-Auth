@@ -11,6 +11,7 @@ import type {
   CreateChallengeInput,
   VerifyOutcome,
 } from '../../src/modules/otp/internal/store.js';
+import type { OutboxBacklog } from '../../src/platform/ops.js';
 
 interface StoredChallenge {
   hash: string;
@@ -315,6 +316,43 @@ export class FakeOtpRepository implements OtpRepository {
     row.status = 'DEAD';
     row.lastError = error;
     row.updatedAt = now;
+  }
+
+  async backlog(): Promise<OutboxBacklog> {
+    const pending = this.outbox.filter((row) => row.status === 'PENDING');
+    const oldest = pending.reduce<OutboxRow | null>(
+      (earliest, row) =>
+        earliest === null || row.availableAt.getTime() < earliest.availableAt.getTime()
+          ? row
+          : earliest,
+      null,
+    );
+
+    return {
+      pending: pending.length,
+      claimed: this.outbox.filter((row) => row.status === 'CLAIMED').length,
+      dead: this.outbox.filter((row) => row.status === 'DEAD').length,
+      oldestPendingAt: oldest?.availableAt ?? null,
+    };
+  }
+
+  async purgeBefore(cutoff: Date, limit: number): Promise<number> {
+    const ids = [...this.verifications.values()]
+      .filter((row) => row.createdAt < cutoff && row.status !== 'PENDING')
+      .slice(0, limit)
+      .map((row) => row.id);
+
+    for (const id of ids) {
+      this.verifications.delete(id);
+    }
+
+    for (let index = this.outbox.length - 1; index >= 0; index -= 1) {
+      if (ids.includes(this.outbox[index]?.verificationId ?? '')) {
+        this.outbox.splice(index, 1);
+      }
+    }
+
+    return ids.length;
   }
 
   private supersede(verificationId: string, now: Date): void {

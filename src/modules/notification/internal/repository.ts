@@ -1,6 +1,9 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { DeliveryBacklog } from '../../../platform/ops.js';
 import { type DeliveryRow, emailDeliveries } from './schema.js';
+
+const TERMINAL_STATUSES = ['SENT', 'DEAD', 'SUPERSEDED'] as const;
 
 export interface CreateDeliveryRecord {
   outboxId: string;
@@ -38,6 +41,10 @@ export interface NotificationRepository {
   ): Promise<void>;
   markSuperseded(id: string, now: Date): Promise<void>;
   findById(id: string): Promise<DeliveryRow | null>;
+  /** Counts by status for the ops check; no payload or recipient is read. */
+  backlog(): Promise<DeliveryBacklog>;
+  /** Deletes at most `limit` terminal deliveries older than `cutoff`. */
+  purgeBefore(cutoff: Date, limit: number): Promise<number>;
 }
 
 /** Raw SQL (`FOR UPDATE`) returns snake_case columns; normalise them once. */
@@ -186,5 +193,50 @@ export class DrizzleNotificationRepository implements NotificationRepository {
       .limit(1);
 
     return rows[0] ?? null;
+  }
+
+  async backlog(): Promise<DeliveryBacklog> {
+    const result = await this.db.execute(sql`
+      select
+        count(*) filter (where status = 'PENDING')::int as pending,
+        count(*) filter (where status = 'SENDING')::int as sending,
+        count(*) filter (where status = 'DEAD')::int as dead,
+        min(next_attempt_at) filter (where status = 'PENDING') as oldest_pending
+      from notification.email_deliveries
+    `);
+    const row = result.rows[0] as
+      | { pending: number; sending: number; dead: number; oldest_pending: string | null }
+      | undefined;
+
+    return {
+      pending: Number(row?.pending ?? 0),
+      sending: Number(row?.sending ?? 0),
+      dead: Number(row?.dead ?? 0),
+      oldestPendingAt: row?.oldest_pending ? new Date(row.oldest_pending) : null,
+    };
+  }
+
+  async purgeBefore(cutoff: Date, limit: number): Promise<number> {
+    const rows = await this.db
+      .delete(emailDeliveries)
+      .where(
+        inArray(
+          emailDeliveries.id,
+          this.db
+            .select({ id: emailDeliveries.id })
+            .from(emailDeliveries)
+            .where(
+              and(
+                lt(emailDeliveries.createdAt, cutoff),
+                inArray(emailDeliveries.status, [...TERMINAL_STATUSES]),
+              ),
+            )
+            .orderBy(emailDeliveries.createdAt)
+            .limit(limit),
+        ),
+      )
+      .returning({ id: emailDeliveries.id });
+
+    return rows.length;
   }
 }
