@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Multi-tenant email OTP-as-a-Service backend",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": ">=24"
   },
@@ -27,6 +28,8 @@
     "peek-outbox": "tsx scripts/peek-outbox.ts"
   },
   "dependencies": {
+    "@fastify/swagger": "^9.9.5",
+    "@fastify/swagger-ui": "^6.1.5",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "ioredis": "^6.1.0",

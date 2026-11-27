@@ -1,0 +1,271 @@
+# Deployment
+
+This document covers running OTPaaS outside local development: configuration,
+processes, migrations, email-provider setup, health checks, and the on-call
+runbook.
+
+## Processes
+
+Build once, then run two processes from the same artifact:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+
+node dist/server.js   # API
+node dist/worker.js   # delivery worker
+```
+
+They share `DATABASE_URL` and `REDIS_URL`. Run **both**; without the worker,
+verifications are created and emails never leave the outbox.
+
+| Process | Scale signal                  | Notes                                                |
+| ------- | ----------------------------- | ---------------------------------------------------- |
+| API     | Request rate / CPU            | Stateless; scale horizontally behind a load balancer |
+| Worker  | Outbox backlog / email volume | Multiple replicas are safe (`SKIP LOCKED` + leases)  |
+
+Use a process supervisor (systemd, Kubernetes Deployment, ECS service, Fly
+Machines, Render, etc.) so a crashed process is restarted.
+
+## Configuration
+
+All variables are validated at boot with Zod; the process exits with a list of
+problems if anything is missing or malformed. See `.env.example` for a
+copy-paste template.
+
+### Required
+
+| Variable             | Notes                                                       |
+| -------------------- | ----------------------------------------------------------- |
+| `DATABASE_URL`       | PostgreSQL 17 connection string                             |
+| `REDIS_URL`          | Redis 7 connection string                                   |
+| `API_KEY_PEPPER`     | At least 32 characters; HMAC key for stored API key secrets |
+| `OTP_HMAC_SECRET`    | At least 32 characters; HMAC key for OTP codes              |
+| `OTP_ENCRYPTION_KEY` | Exactly 64 hex characters (32 bytes); AES-256-GCM key       |
+
+Generate secrets with:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Keep them in a secret manager. Rotating them has consequences — see
+[Secret rotation](#secret-rotation).
+
+### Server and hardening
+
+| Variable             | Default     | Notes                                                   |
+| -------------------- | ----------- | ------------------------------------------------------- |
+| `NODE_ENV`           | development | Set to `production` outside local development           |
+| `HOST`               | `0.0.0.0`   | Bind address                                            |
+| `PORT`               | `8080`      | API port                                                |
+| `LOG_LEVEL`          | `info`      | Pino level                                              |
+| `BODY_LIMIT_BYTES`   | `65536`     | Maximum JSON request body                               |
+| `REQUEST_TIMEOUT_MS` | `30000`     | Maximum time to receive a full request; `0` disables    |
+| `OPENAPI_ENABLED`    | `true`      | `/docs/json` and `/docs`; set `false` for a private API |
+
+### OTP engine
+
+| Variable                           | Default | Notes                                   |
+| ---------------------------------- | ------- | --------------------------------------- |
+| `OTP_HMAC_SECRET_VERSION`          | `1`     | Stored per challenge; bump on rotation  |
+| `OTP_TTL_SECONDS`                  | `300`   | Code lifetime                           |
+| `OTP_MAX_ATTEMPTS`                 | `5`     | Wrong-code attempts before invalidation |
+| `OTP_RESEND_COOLDOWN_SECONDS`      | `30`    | Minimum gap between resends             |
+| `OTP_MAX_RESENDS`                  | `3`     | Resends per verification                |
+| `OTP_RATE_LIMIT_CLIENT_PER_MINUTE` | `60`    | Generates/resends per tenant            |
+| `OTP_RATE_LIMIT_EMAIL_PER_HOUR`    | `5`     | Per recipient address                   |
+| `OTP_RATE_LIMIT_IP_PER_MINUTE`     | `30`    | Per source IP (respects `trustProxy`)   |
+
+### Email and worker
+
+| Variable                   | Default                 | Notes                                     |
+| -------------------------- | ----------------------- | ----------------------------------------- |
+| `EMAIL_PROVIDER`           | `mailpit`               | `mailpit` locally, `resend` in production |
+| `EMAIL_FROM`               | `no-reply@otpaas.local` | Must be on a verified domain with Resend  |
+| `EMAIL_FROM_NAME`          | `OTPaaS`                | Sender name and fallback brand name       |
+| `MAILPIT_API_URL`          | `http://127.0.0.1:8025` | Mailpit HTTP API base URL                 |
+| `RESEND_API_KEY`           | —                       | Required when `EMAIL_PROVIDER=resend`     |
+| `EMAIL_MAX_ATTEMPTS`       | `5`                     | Provider attempts before `DEAD`           |
+| `EMAIL_RETRY_BASE_SECONDS` | `5`                     | First backoff delay, doubled per attempt  |
+| `EMAIL_RETRY_MAX_SECONDS`  | `300`                   | Backoff cap                               |
+| `WORKER_POLL_INTERVAL_MS`  | `2000`                  | Worker loop interval                      |
+| `WORKER_BATCH_SIZE`        | `20`                    | Rows claimed per stage per pass           |
+| `OUTBOX_MAX_ATTEMPTS`      | `10`                    | Handoff claims before `DEAD`              |
+| `OUTBOX_LEASE_SECONDS`     | `60`                    | Outbox claim lease                        |
+| `EMAIL_LEASE_SECONDS`      | `60`                    | In-flight provider-send lease             |
+
+## Email provider
+
+### Local (Mailpit)
+
+`docker compose up -d` starts Mailpit. The default configuration already
+points at it:
+
+```
+EMAIL_PROVIDER=mailpit
+MAILPIT_API_URL=http://127.0.0.1:8025
+```
+
+Mail is visible at <http://localhost:8025>.
+
+### Production (Resend)
+
+1. Create a Resend account and add your sending domain.
+2. Add the DNS records Resend requires (SPF/DKIM, and DMARC for best
+   deliverability). Wait for domain verification.
+3. Create an API key with send permission.
+4. Configure:
+
+```
+EMAIL_PROVIDER=resend
+RESEND_API_KEY=re_...
+EMAIL_FROM=no-reply@your-verified-domain.com
+EMAIL_FROM_NAME=Your Product
+```
+
+5. Send one real OTP through the API and confirm it arrives.
+
+A 403 from Resend usually means the domain is not verified or the `from`
+address is not on the verified domain. Inspect `last_error` on the delivery
+row.
+
+## Database migrations
+
+Migrations are Drizzle SQL files under `drizzle/` and are applied from the
+repository:
+
+```bash
+DATABASE_URL=postgres://... pnpm db:migrate
+```
+
+Run migrations **before** rolling out a new API/worker version. The schema is
+additive; a rolling deploy of old and new processes is safe as long as the
+migration is applied first.
+
+Do not run `db:generate` in production; generate migrations locally and review
+the SQL.
+
+## Health checks
+
+The API exposes two probes:
+
+| Endpoint            | Use                                                           |
+| ------------------- | ------------------------------------------------------------- |
+| `GET /health/live`  | Liveness. No dependencies. Restart the process if this fails. |
+| `GET /health/ready` | Readiness. PostgreSQL and Redis must answer, otherwise `503`. |
+
+Recommended probe settings:
+
+- Liveness: every 10 s, timeout 2 s, failure threshold 3.
+- Readiness: every 5 s, timeout 3 s, failure threshold 2.
+
+The worker has no HTTP server. Supervise its process and alert on repeated
+`delivery worker pass failed` log lines or a growing outbox backlog (see below).
+
+## Observability
+
+Logs are JSON on stdout (Pino). Ship them to your platform's log store.
+
+Useful fields:
+
+- `reqId` / `requestId` — correlates a request with its error response
+- `deliveryId`, `verificationId`, `provider`, `attempt` — email pipeline
+- `err`, `context` — side-effect failures that did not fail the request
+
+Minimum alerts:
+
+1. Readiness failing for more than one minute.
+2. Outbox backlog: pending rows older than five minutes.
+3. `DEAD` outbox rows or `DEAD` email deliveries increasing.
+4. Provider failure rate (repeated `otp email delivery failed`).
+
+## Operational runbook
+
+### Outbox is backing up
+
+```sql
+select status, count(*)
+from otp.otp_outbox
+group by status;
+
+select id, verification_id, attempts, last_error, available_at
+from otp.otp_outbox
+where status in ('PENDING', 'CLAIMED')
+order by available_at
+limit 20;
+```
+
+- `PENDING` with a future `available_at` is normal backoff.
+- `CLAIMED` older than `OUTBOX_LEASE_SECONDS` means a worker died; another
+  worker will reclaim it.
+- `DEAD` means the payload could not be handed off (usually an encryption-key
+  mismatch or a persistent database failure). The code has almost certainly
+  expired; the correct user-facing action is to request a new OTP, not to
+  replay the row.
+
+### Emails are marked `DEAD`
+
+```sql
+select id, verification_id, attempts, last_error, created_at
+from notification.email_deliveries
+where status = 'DEAD'
+order by created_at desc
+limit 20;
+```
+
+Check `last_error` first. Common causes: Resend domain not verified, wrong API
+key, provider outage. Replaying an old code is usually pointless because it has
+expired; fix the provider and let the next request generate a fresh code.
+
+### A tenant is suspended or a key is compromised
+
+```sql
+-- Suspend a tenant (clients module owns this table).
+update clients.clients set status = 'SUSPENDED', updated_at = now()
+where id = '<client-id>';
+```
+
+Suspend the tenant before revoking individual keys: the auth guard checks
+tenant status on every request. Reissue keys with `pnpm create-api-key` and
+remove the old rows from `auth.api_keys`.
+
+### Secret rotation
+
+| Secret               | Effect of rotation                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_KEY_PEPPER`     | Every stored key hash becomes invalid. Reissue all tenant keys. Bump `API_KEY_PEPPER_VERSION`.                                                 |
+| `OTP_HMAC_SECRET`    | In-flight codes stop verifying. Wait at least `OTP_TTL_SECONDS` after the last pre-rotation code, then rotate. Bump `OTP_HMAC_SECRET_VERSION`. |
+| `OTP_ENCRYPTION_KEY` | Undelivered outbox rows become undecryptable and are dead-lettered. Drain the outbox (or accept losing queued codes) before rotating.          |
+
+There is no keyring/multi-key support yet. Plan rotations for low-traffic
+windows and expect queued codes to be lost where noted.
+
+### Migrating from the original scaffold
+
+An early scaffold hardcoded a database password. Rotate that credential in the
+provider console and remove it from any local notes or history. OTPaaS now uses
+only `DATABASE_URL`.
+
+## Security checklist
+
+- [ ] TLS terminated at the load balancer; the API is never exposed over plain HTTP.
+- [ ] PostgreSQL and Redis are private, not publicly reachable.
+- [ ] Secrets come from a secret manager, not an image or repository.
+- [ ] `OPENAPI_ENABLED=false` if documentation should not be public.
+- [ ] Database backups enabled and restore tested.
+- [ ] Log retention and PII policy agreed (logs redact common PII fields but not every custom `metadata` value).
+- [ ] Rate limits reviewed for the expected tenant traffic.
+- [ ] Resend domain verified and DMARC configured.
+
+## Known gaps
+
+- No retention job yet: `usage.events`, `notification.email_deliveries`, and
+  `otp.verifications` grow indefinitely. Add scheduled cleanup or partitioning
+  before volume makes it urgent.
+- The worker has no HTTP health endpoint; use process supervision plus backlog
+  alerts.
+- Email delivery is at-least-once in the narrow crash window between the
+  provider call and the acknowledgement.
+- OpenAPI generation is versioned with the build, not published as a separate
+  artifact.

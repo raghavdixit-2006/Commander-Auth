@@ -89,6 +89,54 @@ function send(
     .send(problem);
 }
 
+/** Stable codes for errors Fastify raises before a handler runs. */
+function mapClientError(status: number): { code: string; title: string; detail: string } {
+  switch (status) {
+    case 401:
+      return {
+        code: 'UNAUTHORIZED',
+        title: 'Unauthorized',
+        detail: 'A valid API key is required.',
+      };
+    case 403:
+      return {
+        code: 'FORBIDDEN',
+        title: 'Forbidden',
+        detail: 'The request is not permitted.',
+      };
+    case 404:
+      return {
+        code: 'NOT_FOUND',
+        title: 'Not found',
+        detail: 'The requested resource does not exist.',
+      };
+    case 405:
+      return {
+        code: 'METHOD_NOT_ALLOWED',
+        title: 'Method not allowed',
+        detail: 'The method is not supported for this resource.',
+      };
+    case 413:
+      return {
+        code: 'PAYLOAD_TOO_LARGE',
+        title: 'Payload too large',
+        detail: 'The request body exceeds the configured limit.',
+      };
+    case 415:
+      return {
+        code: 'UNSUPPORTED_MEDIA_TYPE',
+        title: 'Unsupported media type',
+        detail: 'The request content type is not supported.',
+      };
+    default:
+      return {
+        code: 'BAD_REQUEST',
+        title: 'Bad request',
+        detail: 'The request could not be processed.',
+      };
+  }
+}
+
 export function registerErrorHandlers<L extends FastifyBaseLogger>(app: AppInstance<L>): void {
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof AppError) {
@@ -118,18 +166,15 @@ export function registerErrorHandlers<L extends FastifyBaseLogger>(app: AppInsta
       );
     }
 
-    // Fastify's own client errors (malformed JSON, unsupported content type)
-    // carry a 4xx statusCode. Without this they would be reported as 500s.
+    // Fastify's own client errors (malformed JSON, unsupported content type,
+    // oversized bodies) carry a 4xx statusCode. Map them to a stable code
+    // instead of reporting everything as a generic 400 or a 500.
     if (typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500) {
+      const mapped = mapClientError(error.statusCode);
+
       return send(
         reply,
-        toProblem(
-          request,
-          error.statusCode,
-          'BAD_REQUEST',
-          'Bad request',
-          'The request could not be processed.',
-        ),
+        toProblem(request, error.statusCode, mapped.code, mapped.title, mapped.detail),
       );
     }
 

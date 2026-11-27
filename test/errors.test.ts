@@ -83,4 +83,23 @@ describe('error handling', () => {
     expect(response.statusCode).toBe(404);
     expect(response.json()).toMatchObject({ status: 404, code: 'NOT_FOUND' });
   });
+
+  it('maps oversized bodies to 413 PAYLOAD_TOO_LARGE', async () => {
+    const app = Fastify({ bodyLimit: 1024, genReqId: () => 'req_test' });
+
+    registerErrorHandlers(app);
+    app.post('/echo', async (request) => request.body);
+    await app.ready();
+    apps.push(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/echo',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ value: 'x'.repeat(2048) }),
+    });
+
+    expect(response.statusCode).toBe(413);
+    expect(response.json()).toMatchObject({ status: 413, code: 'PAYLOAD_TOO_LARGE' });
+  });
 });

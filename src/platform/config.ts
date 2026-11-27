@@ -10,6 +10,18 @@ const envSchema = z
       .default('info'),
     DATABASE_URL: z.url(),
     REDIS_URL: z.url(),
+
+    // HTTP hardening. The body limit caps JSON payloads (metadata is the only
+    // user-controlled bulk); the request timeout bounds slow-loris style
+    // requests that never finish sending headers plus body.
+    BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).max(10_485_760).default(65_536),
+    REQUEST_TIMEOUT_MS: z.coerce.number().int().min(0).max(300_000).default(30_000),
+    // OpenAPI spec (`/docs/json`) and Swagger UI (`/docs`). Disable in
+    // production if the documentation should not be public.
+    OPENAPI_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
     // HMAC pepper applied to API key secrets before storage. A leaked database
     // dump alone is then useless without this value. Rotating it invalidates
     // existing keys; bump API_KEY_PEPPER_VERSION at the same time.

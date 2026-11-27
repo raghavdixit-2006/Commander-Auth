@@ -3,13 +3,17 @@
 Multi-tenant email OTP-as-a-Service. Third-party companies integrate over REST to
 send and verify one-time codes for their own users.
 
+- [Architecture](docs/architecture.md) — modules, data ownership, delivery pipeline
+- [Deployment](docs/deployment.md) — configuration, migrations, Resend, runbook
+- Interactive API documentation is served at `/docs` (spec at `/docs/json`).
+
 ## Architecture
 
 A modular monolith: one deployable, hard module boundaries, extraction-ready.
 
 ```
 src/
-  platform/          config, db, redis, logging, errors, health
+  platform/          config, db, redis, logging, errors, health, openapi, security
   modules/
     auth/            API keys and scopes
     clients/         tenant profile, status, branding
@@ -66,6 +70,7 @@ pnpm worker     # delivery worker in a second terminal
 | Service    | Address                              |
 | ---------- | ------------------------------------ |
 | API        | http://localhost:8080                |
+| API docs   | http://localhost:8080/docs           |
 | Mailpit UI | http://localhost:8025                |
 | PostgreSQL | localhost:5433 (`otpaas` / `otpaas`) |
 | Redis      | localhost:6379                       |
@@ -103,6 +108,24 @@ installation commonly occupies 5432 on Windows. Change the mapping in
 | ------------------- | ----------------------------------------------------------------------------------------- |
 | `GET /health/live`  | The process is running. No dependency checks.                                             |
 | `GET /health/ready` | PostgreSQL and Redis both answer. Returns 503 and names the failing dependency otherwise. |
+
+## API documentation
+
+`@fastify/swagger` generates an OpenAPI 3.1 description from the route schemas:
+
+| URL          | Content              |
+| ------------ | -------------------- |
+| `/docs`      | Swagger UI           |
+| `/docs/json` | OpenAPI 3.1 document |
+
+Every authenticated operation documents its bearer security requirement,
+request body, success response, and RFC 9457 error responses. Set
+`OPENAPI_ENABLED=false` to remove both routes from the build.
+
+HTTP hardening is on by default: JSON request bodies are capped by
+`BODY_LIMIT_BYTES`, slow requests by `REQUEST_TIMEOUT_MS`, and every response
+carries `x-content-type-options`, `x-frame-options`, `referrer-policy`, and
+`cache-control: no-store`.
 
 ## Authentication
 
@@ -156,8 +179,8 @@ counts failures. The durable verification row lives in Postgres.
 
 Delivery is queued in `otp.otp_outbox` in the same transaction as the
 verification. The payload — recipient plus plaintext code — is encrypted with
-AES-256-GCM using `OTP_ENCRYPTION_KEY`. Until the Phase 5 worker exists, use
-`pnpm peek-outbox` to inspect (and decrypt) pending deliveries locally.
+AES-256-GCM using `OTP_ENCRYPTION_KEY`. The worker decrypts it in memory before
+sending; `pnpm peek-outbox` prints pending deliveries locally.
 
 Resending rotates the code inside the same verification: attempts reset, the
 TTL restarts, the previous pending email is marked `SUPERSEDED`, and the old
@@ -244,7 +267,7 @@ back to other modules' tables.
 - [x] Phase 4 — otp: generate, resend, verify, status, Redis Lua, encrypted outbox
 - [x] Phase 5 — delivery: Mailpit/Resend, branded templates, outbox worker, retries
 - [x] Phase 6 — usage: event log, tenant-scoped summary, fire-and-forget recording
-- [ ] Phase 4 — otp: generate, resend, verify, Redis Lua, outbox
-- [ ] Phase 5 — notification: Mailpit, Resend, retries
-- [ ] Phase 6 — usage: event recording and queries
-- [ ] Phase 7 — hardening: failure injection, load tests, OpenAPI
+- [x] Phase 7 — hardening: OpenAPI, security headers, body limits, CI, docs
+
+Post-V1: tenant self-service dashboard, idempotency keys on generate/resend,
+retention jobs, and publishing the OpenAPI document as a build artifact.

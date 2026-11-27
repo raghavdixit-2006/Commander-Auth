@@ -11,7 +11,9 @@ import { createDatabase } from './platform/db.js';
 import { registerErrorHandlers } from './platform/errors.js';
 import { registerHealthRoutes } from './platform/health.js';
 import { createLogger } from './platform/logger.js';
+import { registerOpenApi } from './platform/openapi.js';
 import { createRedis } from './platform/redis.js';
+import { registerSecurityHeaders } from './platform/security.js';
 
 // Local development convenience. Production supplies real environment
 // variables; missing config still fails loudly in loadConfig().
@@ -61,9 +63,15 @@ async function main(): Promise<void> {
     loggerInstance: logger,
     genReqId: () => randomUUID(),
     trustProxy: true,
+    bodyLimit: config.BODY_LIMIT_BYTES,
+    requestTimeout: config.REQUEST_TIMEOUT_MS,
   });
 
+  // Must run before routes so the generator captures their schemas.
+  await registerOpenApi(app, { enabled: config.OPENAPI_ENABLED, version: '0.1.0' });
+
   registerErrorHandlers(app);
+  registerSecurityHeaders(app);
   registerHealthRoutes(app, {
     checkPostgres: () => database.pool.query('select 1'),
     checkRedis: () => redis.ping(),
