@@ -85,6 +85,7 @@ pnpm db:migrate       # apply migrations
 pnpm db:studio        # open Drizzle Studio
 pnpm seed             # create the demo tenant (idempotent)
 pnpm create-api-key   # issue an API key for a client (prints it once)
+pnpm peek-outbox      # decrypt and print pending OTP deliveries (local only)
 ```
 
 Postgres is published on **5433**, not 5432, because a native PostgreSQL
@@ -124,11 +125,61 @@ gets `403 INSUFFICIENT_SCOPE`.
 | -------------------- | ------------- | -------------------------------- |
 | `GET /v1/clients/me` | `client:read` | Profile of the authenticated key |
 
+## OTP engine
+
+| Endpoint                        | Scope       | Purpose                                  |
+| ------------------------------- | ----------- | ---------------------------------------- |
+| `POST /v1/otp/generate`         | `otp:write` | Create a verification and queue an email |
+| `POST /v1/otp/resend`           | `otp:write` | Rotate the code for a verification       |
+| `POST /v1/otp/verify`           | `otp:write` | Check a code                             |
+| `GET /v1/otp/verifications/:id` | `otp:read`  | Current state of a verification          |
+
+```jsonc
+// POST /v1/otp/generate
+{ "email": "user@example.com", "metadata": { "orderId": "42" } }
+
+// 201 Created
+{ "id": "…", "status": "PENDING", "attempts": 0, "maxAttempts": 5,
+  "resendCount": 0, "expiresAt": "…", "verifiedAt": null, "createdAt": "…" }
+```
+
+The code is never returned by the API. It is six digits, valid for five
+minutes, and only its HMAC-SHA256 (keyed by `OTP_HMAC_SECRET`, bound to the
+verification id) is written to Redis. Redis holds the challenge hash, attempt
+counter, and TTL; an atomic Lua script compares, consumes on success, and
+counts failures. The durable verification row lives in Postgres.
+
+Delivery is queued in `otp.otp_outbox` in the same transaction as the
+verification. The payload — recipient plus plaintext code — is encrypted with
+AES-256-GCM using `OTP_ENCRYPTION_KEY`. Until the Phase 5 worker exists, use
+`pnpm peek-outbox` to inspect (and decrypt) pending deliveries locally.
+
+Resending rotates the code inside the same verification: attempts reset, the
+TTL restarts, the previous pending email is marked `SUPERSEDED`, and the old
+code stops working. A new verification is only created by `generate`.
+
+| Limit                        | Default | Env variable                       |
+| ---------------------------- | ------- | ---------------------------------- |
+| Code lifetime                | 5 min   | `OTP_TTL_SECONDS`                  |
+| Attempts per code            | 5       | `OTP_MAX_ATTEMPTS`                 |
+| Resend cooldown              | 30 s    | `OTP_RESEND_COOLDOWN_SECONDS`      |
+| Resends per verification     | 3       | `OTP_MAX_RESENDS`                  |
+| Generates/resends per client | 60/min  | `OTP_RATE_LIMIT_CLIENT_PER_MINUTE` |
+| Per email address            | 5/hour  | `OTP_RATE_LIMIT_EMAIL_PER_HOUR`    |
+| Per source IP                | 30/min  | `OTP_RATE_LIMIT_IP_PER_MINUTE`     |
+
+Failure codes: `401 INVALID_CODE` (with attempts remaining), `429
+TOO_MANY_ATTEMPTS` once the code is burned, `410 VERIFICATION_EXPIRED`, `409
+VERIFICATION_NOT_ACTIVE`, `404 VERIFICATION_NOT_FOUND` (also used for another
+tenant's id), and `429 RATE_LIMITED` with `Retry-After`. Verification is
+idempotent: verifying an already-verified challenge returns success.
+
 ## Status
 
 - [x] Phase 1 — foundation: config, compose, logging, error format, health checks
 - [x] Phase 2 — clients: schema, migrations, repository, service, seed, tests
 - [x] Phase 3 — auth: API keys, scopes, revocation, `GET /v1/clients/me`
+- [x] Phase 4 — otp: generate, resend, verify, status, Redis Lua, encrypted outbox
 - [ ] Phase 4 — otp: generate, resend, verify, Redis Lua, outbox
 - [ ] Phase 5 — notification: Mailpit, Resend, retries
 - [ ] Phase 6 — usage: event recording and queries

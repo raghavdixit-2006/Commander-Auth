@@ -1,0 +1,254 @@
+import { randomUUID } from 'node:crypto';
+import type {
+  CreateVerificationRecord,
+  OtpRepository,
+  ResendOutcome,
+  RotateForResendRecord,
+} from '../../src/modules/otp/internal/repository.js';
+import type { OutboxRow, VerificationRow } from '../../src/modules/otp/internal/schema.js';
+import type {
+  ChallengeStore,
+  CreateChallengeInput,
+  VerifyOutcome,
+} from '../../src/modules/otp/internal/store.js';
+
+interface StoredChallenge {
+  hash: string;
+  maxAttempts: number;
+  hmacVersion: number;
+  attempts: number;
+  expiresAt: number;
+}
+
+export class FakeChallengeStore implements ChallengeStore {
+  readonly challenges = new Map<string, StoredChallenge>();
+  readonly cooldowns = new Map<string, number>();
+  readonly counters = new Map<string, number>();
+
+  constructor(private readonly clock: () => Date) {}
+
+  async create(input: CreateChallengeInput): Promise<void> {
+    this.challenges.set(input.id, {
+      hash: input.hash,
+      maxAttempts: input.maxAttempts,
+      hmacVersion: input.hmacVersion,
+      attempts: 0,
+      expiresAt: this.clock().getTime() + input.ttlSeconds * 1000,
+    });
+  }
+
+  async rotate(input: CreateChallengeInput): Promise<void> {
+    await this.create(input);
+  }
+
+  async verifyAndConsume(id: string, hash: string, hmacVersion: number): Promise<VerifyOutcome> {
+    const challenge = this.challenges.get(id);
+
+    if (!challenge || challenge.expiresAt <= this.clock().getTime()) {
+      this.challenges.delete(id);
+      return { kind: 'NOT_FOUND' };
+    }
+
+    if (challenge.hmacVersion !== hmacVersion) {
+      this.challenges.delete(id);
+      return { kind: 'STALE' };
+    }
+
+    if (challenge.attempts >= challenge.maxAttempts) {
+      this.challenges.delete(id);
+      return { kind: 'EXHAUSTED', attempts: challenge.attempts, remaining: 0 };
+    }
+
+    if (challenge.hash === hash) {
+      this.challenges.delete(id);
+      return {
+        kind: 'MATCH',
+        attempts: challenge.attempts + 1,
+        remaining: challenge.maxAttempts - challenge.attempts - 1,
+      };
+    }
+
+    challenge.attempts += 1;
+    const remaining = challenge.maxAttempts - challenge.attempts;
+
+    if (remaining <= 0) {
+      this.challenges.delete(id);
+      return { kind: 'EXHAUSTED', attempts: challenge.attempts, remaining: 0 };
+    }
+
+    return { kind: 'MISMATCH', attempts: challenge.attempts, remaining };
+  }
+
+  async remove(id: string): Promise<void> {
+    this.challenges.delete(id);
+  }
+
+  async acquireCooldown(id: string, seconds: number): Promise<boolean> {
+    if (seconds <= 0) {
+      return true;
+    }
+
+    const now = this.clock().getTime();
+    const until = this.cooldowns.get(id);
+
+    if (until !== undefined && until > now) {
+      return false;
+    }
+
+    this.cooldowns.set(id, now + seconds * 1000);
+    return true;
+  }
+
+  async incrementRateLimit(key: string): Promise<number> {
+    const next = (this.counters.get(key) ?? 0) + 1;
+    this.counters.set(key, next);
+    return next;
+  }
+}
+
+function pendingOutbox(verificationId: string, payloadEncrypted: string, now: Date): OutboxRow {
+  return {
+    id: randomUUID(),
+    verificationId,
+    eventType: 'otp.send',
+    payloadEncrypted,
+    status: 'PENDING',
+    attempts: 0,
+    availableAt: now,
+    claimedAt: null,
+    claimedBy: null,
+    sentAt: null,
+    lastError: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export class FakeOtpRepository implements OtpRepository {
+  readonly verifications = new Map<string, VerificationRow>();
+  readonly outbox: OutboxRow[] = [];
+
+  constructor(private readonly clock: () => Date) {}
+
+  async createWithOutbox(input: CreateVerificationRecord): Promise<VerificationRow> {
+    const now = this.clock();
+    const row: VerificationRow = {
+      id: input.id,
+      clientId: input.clientId,
+      email: input.email,
+      emailNormalized: input.emailNormalized,
+      status: 'PENDING',
+      attempts: 0,
+      maxAttempts: input.maxAttempts,
+      resendCount: 0,
+      hmacVersion: input.hmacVersion,
+      metadata: input.metadata,
+      expiresAt: input.expiresAt,
+      verifiedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.verifications.set(row.id, row);
+    this.outbox.push(pendingOutbox(row.id, input.outboxPayloadEncrypted, now));
+
+    return row;
+  }
+
+  async findById(id: string, clientId: string): Promise<VerificationRow | null> {
+    const row = this.verifications.get(id);
+    return row && row.clientId === clientId ? row : null;
+  }
+
+  async recordAttempt(id: string, clientId: string, attempts: number, now: Date): Promise<void> {
+    const row = this.verifications.get(id);
+
+    if (row && row.clientId === clientId && row.status === 'PENDING') {
+      row.attempts = attempts;
+      row.updatedAt = now;
+    }
+  }
+
+  async markVerified(
+    id: string,
+    clientId: string,
+    attempts: number,
+    now: Date,
+  ): Promise<VerificationRow | null> {
+    const row = this.verifications.get(id);
+
+    if (!row || row.clientId !== clientId || row.status !== 'PENDING') {
+      return null;
+    }
+
+    row.status = 'VERIFIED';
+    row.attempts = attempts;
+    row.verifiedAt = now;
+    row.updatedAt = now;
+    this.supersede(id, now);
+
+    return row;
+  }
+
+  async setStatus(
+    id: string,
+    clientId: string,
+    status: 'EXPIRED' | 'INVALIDATED',
+    now: Date,
+    attempts?: number,
+  ): Promise<void> {
+    const row = this.verifications.get(id);
+
+    if (row && row.clientId === clientId && row.status === 'PENDING') {
+      row.status = status;
+      row.updatedAt = now;
+
+      if (attempts !== undefined) {
+        row.attempts = attempts;
+      }
+    }
+  }
+
+  async rotateForResend(input: RotateForResendRecord): Promise<ResendOutcome> {
+    const row = this.verifications.get(input.id);
+
+    if (!row || row.clientId !== input.clientId) {
+      return { kind: 'not_found' };
+    }
+
+    if (row.status !== 'PENDING') {
+      return { kind: 'not_active', status: row.status };
+    }
+
+    if (row.expiresAt.getTime() <= input.now.getTime()) {
+      return { kind: 'expired' };
+    }
+
+    if (row.resendCount >= input.maxResends) {
+      return { kind: 'max_resends' };
+    }
+
+    row.resendCount += 1;
+    row.attempts = 0;
+    row.expiresAt = input.expiresAt;
+    row.updatedAt = input.now;
+
+    this.supersede(input.id, input.now);
+    this.outbox.push(pendingOutbox(input.id, input.outboxPayloadEncrypted, input.now));
+
+    return { kind: 'ok', verification: row };
+  }
+
+  async listPendingOutbox(limit: number): Promise<OutboxRow[]> {
+    return this.outbox.filter((row) => row.status === 'PENDING').slice(0, limit);
+  }
+
+  private supersede(verificationId: string, now: Date): void {
+    for (const row of this.outbox) {
+      if (row.verificationId === verificationId && row.status === 'PENDING') {
+        row.status = 'SUPERSEDED';
+        row.updatedAt = now;
+      }
+    }
+  }
+}

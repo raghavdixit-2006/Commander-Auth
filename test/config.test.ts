@@ -5,6 +5,8 @@ const validEnv = {
   DATABASE_URL: 'postgres://user:pass@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
   API_KEY_PEPPER: 'test-pepper-with-at-least-32-characters',
+  OTP_HMAC_SECRET: 'test-otp-hmac-secret-at-least-32-chars',
+  OTP_ENCRYPTION_KEY: 'a'.repeat(64),
 };
 
 describe('loadConfig', () => {
@@ -35,6 +37,14 @@ describe('loadConfig', () => {
 
   it('rejects a short API key pepper', () => {
     expect(() => loadConfig({ ...validEnv, API_KEY_PEPPER: 'too-short' })).toThrow(ConfigError);
+  });
+
+  it('rejects a short OTP HMAC secret', () => {
+    expect(() => loadConfig({ ...validEnv, OTP_HMAC_SECRET: 'too-short' })).toThrow(ConfigError);
+  });
+
+  it('rejects a malformed OTP encryption key', () => {
+    expect(() => loadConfig({ ...validEnv, OTP_ENCRYPTION_KEY: 'not-hex' })).toThrow(ConfigError);
   });
 
   it('reports which variable failed', () => {

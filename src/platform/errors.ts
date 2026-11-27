@@ -26,6 +26,8 @@ export interface AppErrorOptions {
   code: string;
   message: string;
   errors?: ProblemFieldError[];
+  /** Extra response headers, e.g. `Retry-After` on a 429. */
+  headers?: Record<string, string>;
   cause?: unknown;
 }
 
@@ -33,6 +35,7 @@ export class AppError extends Error {
   readonly status: number;
   readonly code: string;
   readonly errors?: ProblemFieldError[];
+  readonly headers?: Record<string, string>;
 
   constructor(options: AppErrorOptions) {
     super(options.message, { cause: options.cause });
@@ -40,6 +43,7 @@ export class AppError extends Error {
     this.status = options.status;
     this.code = options.code;
     this.errors = options.errors;
+    this.headers = options.headers;
   }
 }
 
@@ -68,7 +72,17 @@ function toProblem(
   return problem;
 }
 
-function send(reply: FastifyReply, problem: ProblemDetails): FastifyReply {
+function send(
+  reply: FastifyReply,
+  problem: ProblemDetails,
+  headers?: Record<string, string>,
+): FastifyReply {
+  if (headers) {
+    for (const [name, value] of Object.entries(headers)) {
+      reply.header(name, value);
+    }
+  }
+
   return reply
     .code(problem.status)
     .header('content-type', 'application/problem+json')
@@ -81,6 +95,7 @@ export function registerErrorHandlers<L extends FastifyBaseLogger>(app: AppInsta
       return send(
         reply,
         toProblem(request, error.status, error.code, error.code, error.message, error.errors),
+        error.headers,
       );
     }
 
@@ -99,6 +114,21 @@ export function registerErrorHandlers<L extends FastifyBaseLogger>(app: AppInsta
           'Validation failed',
           'The request body or parameters are invalid.',
           errors,
+        ),
+      );
+    }
+
+    // Fastify's own client errors (malformed JSON, unsupported content type)
+    // carry a 4xx statusCode. Without this they would be reported as 500s.
+    if (typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500) {
+      return send(
+        reply,
+        toProblem(
+          request,
+          error.statusCode,
+          'BAD_REQUEST',
+          'Bad request',
+          'The request could not be processed.',
         ),
       );
     }

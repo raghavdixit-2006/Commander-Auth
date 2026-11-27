@@ -61,6 +61,20 @@ describe('error handling', () => {
     expect(response.body).not.toContain('hunter2');
   });
 
+  it('renders malformed JSON as a 400 instead of a 500', async () => {
+    const app = await buildApp();
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/rate-limited',
+      headers: { 'content-type': 'application/json' },
+      payload: '{"email":',
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ status: 400, code: 'BAD_REQUEST' });
+  });
+
   it('renders unknown routes as problem+json 404', async () => {
     const app = await buildApp();
 

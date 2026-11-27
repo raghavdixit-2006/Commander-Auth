@@ -4,6 +4,7 @@ import { loadEnvFile } from 'node:process';
 import Fastify from 'fastify';
 import { createAuthModule } from './modules/auth/index.js';
 import { createClientsModule } from './modules/clients/index.js';
+import { createOtpModule } from './modules/otp/index.js';
 import { loadConfig } from './platform/config.js';
 import { createDatabase } from './platform/db.js';
 import { registerErrorHandlers } from './platform/errors.js';
@@ -23,6 +24,24 @@ async function main(): Promise<void> {
   const database = createDatabase(config, logger);
   const redis = createRedis(config, logger);
   const clients = createClientsModule(database.db);
+
+  const otp = createOtpModule({
+    db: database.db,
+    redis,
+    hmacSecret: config.OTP_HMAC_SECRET,
+    hmacSecretVersion: config.OTP_HMAC_SECRET_VERSION,
+    encryptionKey: config.OTP_ENCRYPTION_KEY,
+    limits: {
+      ttlSeconds: config.OTP_TTL_SECONDS,
+      maxAttempts: config.OTP_MAX_ATTEMPTS,
+      resendCooldownSeconds: config.OTP_RESEND_COOLDOWN_SECONDS,
+      maxResends: config.OTP_MAX_RESENDS,
+      clientPerMinute: config.OTP_RATE_LIMIT_CLIENT_PER_MINUTE,
+      emailPerHour: config.OTP_RATE_LIMIT_EMAIL_PER_HOUR,
+      ipPerMinute: config.OTP_RATE_LIMIT_IP_PER_MINUTE,
+    },
+    onError: (error, context) => logger.error({ err: error, context }, 'otp side effect failed'),
+  });
 
   const auth = createAuthModule({
     db: database.db,
@@ -47,6 +66,7 @@ async function main(): Promise<void> {
     checkRedis: () => redis.ping(),
   });
   clients.registerRoutes(app, { authenticate: auth.authenticate });
+  otp.registerRoutes(app, { authenticate: auth.authenticate });
 
   let shuttingDown = false;
   const shutdown = async (signal: NodeJS.Signals): Promise<void> => {

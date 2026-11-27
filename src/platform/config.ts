@@ -12,6 +12,21 @@ const envSchema = z.object({
   // existing keys; bump API_KEY_PEPPER_VERSION at the same time.
   API_KEY_PEPPER: z.string().min(32, 'API_KEY_PEPPER must be at least 32 characters'),
   API_KEY_PEPPER_VERSION: z.coerce.number().int().positive().default(1),
+
+  // OTP engine. The HMAC secret keeps the code out of Redis in plaintext; the
+  // AES key encrypts the outbox payload (recipient + code) at rest.
+  OTP_HMAC_SECRET: z.string().min(32, 'OTP_HMAC_SECRET must be at least 32 characters'),
+  OTP_HMAC_SECRET_VERSION: z.coerce.number().int().positive().default(1),
+  OTP_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, 'OTP_ENCRYPTION_KEY must be 32 bytes as 64 hex characters'),
+  OTP_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+  OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
+  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).max(600).default(30),
+  OTP_MAX_RESENDS: z.coerce.number().int().min(0).max(10).default(3),
+  OTP_RATE_LIMIT_CLIENT_PER_MINUTE: z.coerce.number().int().min(1).default(60),
+  OTP_RATE_LIMIT_EMAIL_PER_HOUR: z.coerce.number().int().min(1).default(5),
+  OTP_RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).default(30),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

@@ -21,7 +21,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "seed": "tsx scripts/seed-client.ts",
-    "create-api-key": "tsx scripts/create-api-key.ts"
+    "create-api-key": "tsx scripts/create-api-key.ts",
+    "peek-outbox": "tsx scripts/peek-outbox.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
@@ -34,6 +35,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@testcontainers/postgresql": "^12.2.2",
+    "@testcontainers/redis": "^12.2.2",
     "@types/node": "^24.19.4",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
