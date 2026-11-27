@@ -323,6 +323,13 @@ An early scaffold hardcoded a database password. Rotate that credential in the
 provider console and remove it from any local notes or history. OTPaaS now uses
 only `DATABASE_URL`.
 
+The scaffold itself was never committed to this repository. A full history scan
+(`git log --all -S'neon.tech'`, `-S'spring.datasource.password'`, and a search
+over every commit for `jdbc:postgresql`) found no credential — only a stale
+`jdbc:postgresql://localhost` line in the first `.env.example`, which was
+replaced in `c6f266b`. Rotation is still required if the password was ever
+active in Neon; deleting a file does not invalidate a credential.
+
 ## Security checklist
 
 - [ ] TLS terminated at the load balancer; the API is never exposed over plain HTTP.
