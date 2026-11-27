@@ -7,6 +7,7 @@ import {
   pgSchema,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -107,9 +108,35 @@ export const otpOutbox = otpSchema.table(
   ],
 );
 
+/**
+ * Optional `Idempotency-Key` replay cache for generate/resend. It lives in the
+ * OTP schema because only this module consumes it. A row is claimed before
+ * the work runs, then completed with the serialized response; a retry with the
+ * same key and request hash replays that response instead of sending again.
+ */
+export const idempotencyKeys = otpSchema.table(
+  'idempotency_keys',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    clientId: uuid('client_id').notNull(),
+    key: varchar('key', { length: 128 }).notNull(),
+    /** SHA-256 of the canonical request; a different hash is a 409. */
+    requestHash: varchar('request_hash', { length: 64 }).notNull(),
+    /** Null while the first request is still in flight. */
+    response: jsonb('response').$type<Record<string, unknown>>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('idempotency_keys_client_key_idx').on(table.clientId, table.key),
+    index('idempotency_keys_expiry_idx').on(table.expiresAt),
+  ],
+);
+
 export type VerificationRow = typeof verifications.$inferSelect;
 export type NewVerificationRow = typeof verifications.$inferInsert;
 export type OutboxRow = typeof otpOutbox.$inferSelect;
+export type IdempotencyRow = typeof idempotencyKeys.$inferSelect;
 
 /** The code is always six digits; the verifier rejects any other shape early. */
 export const OTP_CODE_PATTERN = /^\d{6}$/;

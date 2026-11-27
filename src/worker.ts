@@ -38,6 +38,7 @@ async function main(): Promise<void> {
       clientPerMinute: config.OTP_RATE_LIMIT_CLIENT_PER_MINUTE,
       emailPerHour: config.OTP_RATE_LIMIT_EMAIL_PER_HOUR,
       ipPerMinute: config.OTP_RATE_LIMIT_IP_PER_MINUTE,
+      idempotencyTtlSeconds: config.IDEMPOTENCY_TTL_SECONDS,
     },
     outbox: {
       maxAttempts: config.OUTBOX_MAX_ATTEMPTS,

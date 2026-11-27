@@ -27,6 +27,8 @@ export interface OtpLimits {
   clientPerMinute: number;
   emailPerHour: number;
   ipPerMinute: number;
+  /** How long an `Idempotency-Key` replay remains valid. */
+  idempotencyTtlSeconds: number;
 }
 
 export interface OtpServiceOptions {
@@ -44,6 +46,8 @@ export interface OtpServiceOptions {
 export interface RequestContext {
   clientId: string;
   ip?: string;
+  /** Optional `Idempotency-Key` header; replays generate/resend safely. */
+  idempotencyKey?: string;
 }
 
 export interface VerifyView extends VerificationView {
@@ -126,6 +130,43 @@ function tooManyAttempts(): AppError {
   });
 }
 
+function idempotencyReused(): AppError {
+  return new AppError({
+    status: 409,
+    code: 'IDEMPOTENCY_KEY_REUSED',
+    message: 'This idempotency key was already used with a different request.',
+  });
+}
+
+function idempotencyInProgress(): AppError {
+  return new AppError({
+    status: 409,
+    code: 'IDEMPOTENCY_REQUEST_IN_PROGRESS',
+    message: 'A request with this idempotency key is still being processed.',
+    headers: { 'retry-after': '1' },
+  });
+}
+
+/**
+ * Stable serialization for request hashing: object keys are sorted so the same
+ * logical body always produces the same digest.
+ */
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalize);
+  }
+
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, entry]) => [key, canonicalize(entry)]),
+    );
+  }
+
+  return value;
+}
+
 function rateLimited(message: string, retryAfterSeconds: number): AppError {
   return new AppError({
     status: 429,
@@ -173,10 +214,24 @@ export class OtpService {
       throw validationError(parsed.error);
     }
 
+    const data = parsed.data;
+
+    return this.withIdempotency(
+      context,
+      'generate',
+      { email: data.email, metadata: data.metadata ?? null },
+      () => this.generateParsed(data, context),
+    );
+  }
+
+  private async generateParsed(
+    data: GenerateOtpInput,
+    context: RequestContext,
+  ): Promise<VerificationView> {
     const now = this.now();
-    const email = parsed.data.email;
+    const email = data.email;
     const emailNormalized = normalizeEmail(email);
-    const metadata = parsed.data.metadata ?? null;
+    const metadata = data.metadata ?? null;
 
     await this.enforceRateLimits(context.clientId, emailNormalized, context.ip, now);
 
@@ -233,8 +288,19 @@ export class OtpService {
       throw validationError(parsed.error);
     }
 
+    const data = parsed.data;
+
+    return this.withIdempotency(context, 'resend', { verificationId: data.verificationId }, () =>
+      this.resendParsed(data, context),
+    );
+  }
+
+  private async resendParsed(
+    data: ResendOtpInput,
+    context: RequestContext,
+  ): Promise<VerificationView> {
     const now = this.now();
-    const existing = await this.repository.findById(parsed.data.verificationId, context.clientId);
+    const existing = await this.repository.findById(data.verificationId, context.clientId);
 
     if (!existing) {
       throw notFound();
@@ -430,6 +496,70 @@ export class OtpService {
         decryptPayload(row.payloadEncrypted, this.encryptionKey),
       ) as OtpDeliveryPayload,
     }));
+  }
+
+  /**
+   * Runs `compute` at most once per (client, key, request hash) within the
+   * idempotency TTL. A retry replays the stored response; a reused key with a
+   * different body is rejected; a concurrent first request is told to retry.
+   */
+  private async withIdempotency<T>(
+    context: RequestContext,
+    operation: string,
+    request: unknown,
+    compute: () => Promise<T>,
+  ): Promise<T> {
+    const key = context.idempotencyKey;
+
+    if (!key) {
+      return compute();
+    }
+
+    const now = this.now();
+    const requestHash = createHash('sha256')
+      .update(JSON.stringify(canonicalize({ operation, request })))
+      .digest('hex');
+    const claim = await this.repository.claimIdempotency({
+      clientId: context.clientId,
+      key,
+      requestHash,
+      now,
+      expiresAt: new Date(now.getTime() + this.limits.idempotencyTtlSeconds * 1000),
+    });
+
+    if (claim.kind === 'replay') {
+      return claim.response as unknown as T;
+    }
+
+    if (claim.kind === 'reused') {
+      throw idempotencyReused();
+    }
+
+    if (claim.kind === 'in_progress') {
+      throw idempotencyInProgress();
+    }
+
+    try {
+      const result = await compute();
+
+      // A completion failure must not turn a successful OTP into an error; the
+      // key simply expires later and a retry may create another verification.
+      await this.repository
+        .completeIdempotency(
+          context.clientId,
+          key,
+          requestHash,
+          result as unknown as Record<string, unknown>,
+        )
+        .catch((error: unknown) => this.onError(error, 'complete idempotency key'));
+
+      return result;
+    } catch (error) {
+      await this.repository
+        .releaseIdempotency(context.clientId, key, requestHash)
+        .catch((cleanupError: unknown) => this.onError(cleanupError, 'release idempotency key'));
+      throw error;
+    }
   }
 
   private async enforceRateLimits(

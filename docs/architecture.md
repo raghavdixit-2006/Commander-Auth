@@ -145,5 +145,5 @@ The likely next seams, in order:
 1. Extract notification into its own deployable if email volume or provider
    fan-out demands it. Its input is already a leased outbox contract.
 2. Add a dashboard/self-service API for tenant management (post-V1).
-3. Add idempotency keys on `generate`/`resend` if duplicate submissions become
-   a measurable problem.
+3. Idempotency keys on `generate`/`resend` are implemented in
+   `otp.idempotency_keys`; extend the same pattern to future write endpoints.

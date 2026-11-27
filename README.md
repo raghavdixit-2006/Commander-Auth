@@ -213,6 +213,15 @@ Resending rotates the code inside the same verification: attempts reset, the
 TTL restarts, the previous pending email is marked `SUPERSEDED`, and the old
 code stops working. A new verification is only created by `generate`.
 
+`generate` and `resend` accept an optional `Idempotency-Key` header (8–128
+characters from `A-Z a-z 0-9 . _ : -`). The first request runs normally and
+stores its response; retrying the same key with the same body replays that
+response without creating another verification or email. A different body with
+the same key returns `409 IDEMPOTENCY_KEY_REUSED`; a retry while the first
+request is still running returns `409 IDEMPOTENCY_REQUEST_IN_PROGRESS` with
+`Retry-After`. Keys expire after `IDEMPOTENCY_TTL_SECONDS` (default 24 hours),
+and a failed operation releases its key so a retry is not stuck.
+
 | Limit                        | Default | Env variable                       |
 | ---------------------------- | ------- | ---------------------------------- |
 | Code lifetime                | 5 min   | `OTP_TTL_SECONDS`                  |
@@ -222,6 +231,7 @@ code stops working. A new verification is only created by `generate`.
 | Generates/resends per client | 60/min  | `OTP_RATE_LIMIT_CLIENT_PER_MINUTE` |
 | Per email address            | 5/hour  | `OTP_RATE_LIMIT_EMAIL_PER_HOUR`    |
 | Per source IP                | 30/min  | `OTP_RATE_LIMIT_IP_PER_MINUTE`     |
+| Idempotency key lifetime     | 24 h    | `IDEMPOTENCY_TTL_SECONDS`          |
 
 Failure codes: `401 INVALID_CODE` (with attempts remaining), `429
 TOO_MANY_ATTEMPTS` once the code is burned, `410 VERIFICATION_EXPIRED`, `409
@@ -297,6 +307,7 @@ back to other modules' tables.
 - [x] Phase 7 — hardening: OpenAPI, security headers, body limits, CI, docs
 - [x] Phase 8 — packaging: multi-stage image, compiled migration job, staging dry run
 - [x] Phase 9 — ops: retention jobs, worker heartbeat, heartbeat/backlog check
+- [x] Phase 10 — idempotency: replay-safe generate/resend via `Idempotency-Key`
 
-Post-V1: tenant self-service dashboard, idempotency keys on generate/resend,
-Prometheus metrics, and publishing the OpenAPI document as a build artifact.
+Post-V1: tenant self-service dashboard, Prometheus metrics, and publishing the
+OpenAPI document as a build artifact.

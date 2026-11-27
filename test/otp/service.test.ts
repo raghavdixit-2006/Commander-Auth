@@ -19,6 +19,7 @@ const LIMITS: OtpLimits = {
   clientPerMinute: 60,
   emailPerHour: 5,
   ipPerMinute: 30,
+  idempotencyTtlSeconds: 86_400,
 };
 
 function build(overrides: Partial<OtpLimits> = {}, clock: () => Date = () => NOW) {
@@ -323,6 +324,114 @@ describe('OtpService.verify', () => {
       status: 400,
       code: 'VALIDATION_ERROR',
     });
+  });
+});
+
+describe('OtpService idempotency', () => {
+  const keyed = { ...CONTEXT, idempotencyKey: 'order-42-attempt-1' };
+
+  it('replays the original response without creating a second verification', async () => {
+    const { service, repository, usage } = build();
+
+    const first = await service.generate({ email: 'user@example.test' }, keyed);
+    const second = await service.generate({ email: 'user@example.test' }, keyed);
+
+    expect(second).toEqual(first);
+    expect(repository.verifications.size).toBe(1);
+    expect(repository.outbox).toHaveLength(1);
+    expect(usage).toHaveLength(1);
+  });
+
+  it('treats a reordered but equivalent body as the same request', async () => {
+    const { service, repository } = build();
+
+    const first = await service.generate(
+      { email: 'user@example.test', metadata: { a: '1', b: '2' } },
+      keyed,
+    );
+    const second = await service.generate(
+      { metadata: { b: '2', a: '1' }, email: 'user@example.test' },
+      keyed,
+    );
+
+    expect(second).toEqual(first);
+    expect(repository.verifications.size).toBe(1);
+  });
+
+  it('rejects the same key with a different body as a conflict', async () => {
+    const { service } = build();
+
+    await service.generate({ email: 'one@example.test' }, keyed);
+
+    await expect(service.generate({ email: 'two@example.test' }, keyed)).rejects.toMatchObject({
+      status: 409,
+      code: 'IDEMPOTENCY_KEY_REUSED',
+    });
+  });
+
+  it('rejects a concurrent request while the first is still in flight', async () => {
+    const { service, repository } = build();
+
+    const results = await Promise.allSettled([
+      service.generate({ email: 'user@example.test' }, keyed),
+      service.generate({ email: 'user@example.test' }, keyed),
+    ]);
+
+    const fulfilled = results.filter((result) => result.status === 'fulfilled');
+    const rejected = results.filter((result) => result.status === 'rejected');
+
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]).toMatchObject({
+      reason: { status: 409, code: 'IDEMPOTENCY_REQUEST_IN_PROGRESS' },
+    });
+    expect(repository.verifications.size).toBe(1);
+    expect([...repository.idempotency.values()].every((row) => row.response !== null)).toBe(true);
+  });
+
+  it('releases the key when the operation fails, so a retry is not stuck', async () => {
+    const { service, repository } = build();
+    const missing = { verificationId: '00000000-0000-4000-8000-0000000000ff' };
+
+    await expect(service.resend(missing, keyed)).rejects.toMatchObject({ status: 404 });
+
+    expect(repository.idempotency.size).toBe(0);
+
+    await expect(service.resend(missing, keyed)).rejects.toMatchObject({
+      status: 404,
+      code: 'VERIFICATION_NOT_FOUND',
+    });
+  });
+
+  it('reuses the key after the replay window expires', async () => {
+    let current = NOW;
+    const { service, repository } = build({}, () => current);
+
+    await service.generate({ email: 'one@example.test' }, keyed);
+
+    current = new Date(NOW.getTime() + LIMITS.idempotencyTtlSeconds * 1000 + 1);
+
+    const second = await service.generate({ email: 'two@example.test' }, keyed);
+
+    expect(second.id).not.toBe(undefined);
+    expect(repository.verifications.size).toBe(2);
+  });
+
+  it('scopes keys per client', async () => {
+    const { service, repository } = build();
+
+    await service.generate({ email: 'user@example.test' }, keyed);
+    await service.generate({ email: 'user@example.test' }, { ...keyed, clientId: OTHER_CLIENT_ID });
+
+    expect(repository.verifications.size).toBe(2);
+  });
+
+  it('does not touch idempotency storage when no key is supplied', async () => {
+    const { service, repository } = build();
+
+    await service.generate({ email: 'user@example.test' }, CONTEXT);
+
+    expect(repository.idempotency.size).toBe(0);
   });
 });
 

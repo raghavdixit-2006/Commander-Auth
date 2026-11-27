@@ -80,6 +80,13 @@ async function main(): Promise<void> {
         batch,
         (fields, message) => logger.info(fields, message),
       ),
+      idempotency: await drain(
+        'otp.idempotency_keys',
+        (cutoff, limit) => otp.purgeExpiredIdempotency(cutoff, limit),
+        now,
+        batch,
+        (fields, message) => logger.info(fields, message),
+      ),
     };
 
     logger.info({ summary }, 'retention complete');

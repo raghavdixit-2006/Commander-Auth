@@ -149,6 +149,7 @@ Keep them in a secret manager. Rotating them has consequences — see
 | `OTP_RATE_LIMIT_CLIENT_PER_MINUTE` | `60`    | Generates/resends per tenant            |
 | `OTP_RATE_LIMIT_EMAIL_PER_HOUR`    | `5`     | Per recipient address                   |
 | `OTP_RATE_LIMIT_IP_PER_MINUTE`     | `30`    | Per source IP (respects `trustProxy`)   |
+| `IDEMPOTENCY_TTL_SECONDS`          | `86400` | Replay window for `Idempotency-Key`     |
 
 ### Email and worker
 
@@ -245,16 +246,18 @@ then exits. It is a scheduled job, not a service: run it nightly from cron, a
 platform scheduler, or a Kubernetes `CronJob`. It never runs from the API or
 worker.
 
-| Table                           | Window | Variable                       | Eligible rows                                  |
-| ------------------------------- | ------ | ------------------------------ | ---------------------------------------------- |
-| `usage.events`                  | 90 d   | `RETENTION_USAGE_DAYS`         | Every event older than the cutoff              |
-| `notification.email_deliveries` | 30 d   | `RETENTION_DELIVERIES_DAYS`    | `SENT`, `DEAD`, or `SUPERSEDED` older than it  |
-| `otp.verifications`             | 7 d    | `RETENTION_VERIFICATIONS_DAYS` | Terminal challenges (verified/expired/invalid) |
+| Table                           | Window  | Variable                       | Eligible rows                                  |
+| ------------------------------- | ------- | ------------------------------ | ---------------------------------------------- |
+| `usage.events`                  | 90 d    | `RETENTION_USAGE_DAYS`         | Every event older than the cutoff              |
+| `notification.email_deliveries` | 30 d    | `RETENTION_DELIVERIES_DAYS`    | `SENT`, `DEAD`, or `SUPERSEDED` older than it  |
+| `otp.verifications`             | 7 d     | `RETENTION_VERIFICATIONS_DAYS` | Terminal challenges (verified/expired/invalid) |
+| `otp.idempotency_keys`          | expired | `IDEMPOTENCY_TTL_SECONDS`      | Keys past their replay window                  |
 
 Each pass deletes at most `RETENTION_BATCH_SIZE` rows per table (default 1000)
 and repeats until caught up, with a hard stop after 1,000 batches. Pending OTP
 challenges are never deleted; deleting a terminal verification also removes
-its outbox rows. Adjust the windows to match your data-retention policy.
+its outbox rows. Idempotency rows are removed only once their replay window has
+closed. Adjust the windows to match your data-retention policy.
 
 ## Worker liveness and ops check
 

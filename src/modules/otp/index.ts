@@ -87,6 +87,8 @@ export function createOtpModule(options: CreateOtpModuleOptions): OtpModule {
 export interface OtpMaintenance {
   backlog(): Promise<OutboxBacklog>;
   purgeBefore(cutoff: Date, limit: number): Promise<number>;
+  /** Deletes keys whose replay window has closed (`expires_at < cutoff`). */
+  purgeExpiredIdempotency(cutoff: Date, limit: number): Promise<number>;
 }
 
 export function createOtpMaintenance(db: NodePgDatabase): OtpMaintenance {
@@ -95,6 +97,7 @@ export function createOtpMaintenance(db: NodePgDatabase): OtpMaintenance {
   return {
     backlog: () => repository.backlog(),
     purgeBefore: (cutoff, limit) => repository.purgeBefore(cutoff, limit),
+    purgeExpiredIdempotency: (cutoff, limit) => repository.purgeExpiredIdempotency(cutoff, limit),
   };
 }
 

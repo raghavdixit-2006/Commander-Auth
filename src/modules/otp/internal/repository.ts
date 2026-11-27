@@ -1,7 +1,8 @@
-import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { OutboxBacklog } from '../../../platform/ops.js';
 import {
+  idempotencyKeys,
   type OutboxRow,
   otpOutbox,
   type VerificationRow,
@@ -27,6 +28,20 @@ export type ResendOutcome =
   | { kind: 'expired' }
   | { kind: 'not_active'; status: VerificationStatus }
   | { kind: 'max_resends' };
+
+export interface ClaimIdempotencyInput {
+  clientId: string;
+  key: string;
+  requestHash: string;
+  now: Date;
+  expiresAt: Date;
+}
+
+export type IdempotencyClaim =
+  | { kind: 'acquired' }
+  | { kind: 'replay'; response: Record<string, unknown> }
+  | { kind: 'reused' }
+  | { kind: 'in_progress' };
 
 export interface RotateForResendRecord {
   id: string;
@@ -87,6 +102,23 @@ export interface OtpRepository {
     maxAttempts: number,
   ): Promise<void>;
   markOutboxDead(id: string, error: string, now: Date): Promise<void>;
+  /**
+   * Claims an idempotency key or reports what happened to an earlier claim.
+   * Expired rows are reclaimed in place; a concurrent first request yields
+   * `in_progress` instead of running the operation twice.
+   */
+  claimIdempotency(input: ClaimIdempotencyInput): Promise<IdempotencyClaim>;
+  /** Stores the serialized response for later replays. */
+  completeIdempotency(
+    clientId: string,
+    key: string,
+    requestHash: string,
+    response: Record<string, unknown>,
+  ): Promise<void>;
+  /** Drops an incomplete claim so a failed request can be retried. */
+  releaseIdempotency(clientId: string, key: string, requestHash: string): Promise<void>;
+  /** Deletes at most `limit` expired idempotency rows. */
+  purgeExpiredIdempotency(cutoff: Date, limit: number): Promise<number>;
   /** Counts by status for the ops check; no payload is read. */
   backlog(): Promise<OutboxBacklog>;
   /**
@@ -380,6 +412,115 @@ export class DrizzleOtpRepository implements OtpRepository {
       .update(otpOutbox)
       .set({ status: 'DEAD', lastError: error, updatedAt: now })
       .where(and(eq(otpOutbox.id, id), inArray(otpOutbox.status, ['PENDING', 'CLAIMED'])));
+  }
+
+  async claimIdempotency(input: ClaimIdempotencyInput): Promise<IdempotencyClaim> {
+    // An expired row is reusable: reset it in place instead of deleting, which
+    // keeps the unique (client, key) constraint authoritative under races.
+    const reclaimed = await this.db
+      .update(idempotencyKeys)
+      .set({
+        requestHash: input.requestHash,
+        response: null,
+        createdAt: input.now,
+        expiresAt: input.expiresAt,
+      })
+      .where(
+        and(
+          eq(idempotencyKeys.clientId, input.clientId),
+          eq(idempotencyKeys.key, input.key),
+          lte(idempotencyKeys.expiresAt, input.now),
+        ),
+      )
+      .returning({ id: idempotencyKeys.id });
+
+    if (reclaimed.length > 0) {
+      return { kind: 'acquired' };
+    }
+
+    const inserted = await this.db
+      .insert(idempotencyKeys)
+      .values({
+        clientId: input.clientId,
+        key: input.key,
+        requestHash: input.requestHash,
+        expiresAt: input.expiresAt,
+      })
+      .onConflictDoNothing({ target: [idempotencyKeys.clientId, idempotencyKeys.key] })
+      .returning({ id: idempotencyKeys.id });
+
+    if (inserted.length > 0) {
+      return { kind: 'acquired' };
+    }
+
+    const rows = await this.db
+      .select()
+      .from(idempotencyKeys)
+      .where(and(eq(idempotencyKeys.clientId, input.clientId), eq(idempotencyKeys.key, input.key)))
+      .limit(1);
+    const row = rows[0];
+
+    if (!row) {
+      throw new Error('Idempotency row disappeared after a unique conflict');
+    }
+
+    if (row.requestHash !== input.requestHash) {
+      return { kind: 'reused' };
+    }
+
+    return row.response === null
+      ? { kind: 'in_progress' }
+      : { kind: 'replay', response: row.response };
+  }
+
+  async completeIdempotency(
+    clientId: string,
+    key: string,
+    requestHash: string,
+    response: Record<string, unknown>,
+  ): Promise<void> {
+    await this.db
+      .update(idempotencyKeys)
+      .set({ response })
+      .where(
+        and(
+          eq(idempotencyKeys.clientId, clientId),
+          eq(idempotencyKeys.key, key),
+          eq(idempotencyKeys.requestHash, requestHash),
+          isNull(idempotencyKeys.response),
+        ),
+      );
+  }
+
+  async releaseIdempotency(clientId: string, key: string, requestHash: string): Promise<void> {
+    await this.db
+      .delete(idempotencyKeys)
+      .where(
+        and(
+          eq(idempotencyKeys.clientId, clientId),
+          eq(idempotencyKeys.key, key),
+          eq(idempotencyKeys.requestHash, requestHash),
+          isNull(idempotencyKeys.response),
+        ),
+      );
+  }
+
+  async purgeExpiredIdempotency(cutoff: Date, limit: number): Promise<number> {
+    const rows = await this.db
+      .delete(idempotencyKeys)
+      .where(
+        inArray(
+          idempotencyKeys.id,
+          this.db
+            .select({ id: idempotencyKeys.id })
+            .from(idempotencyKeys)
+            .where(lt(idempotencyKeys.expiresAt, cutoff))
+            .limit(limit),
+        ),
+      )
+      .returning({ id: idempotencyKeys.id });
+
+    return rows.length;
   }
 
   async backlog(): Promise<OutboxBacklog> {

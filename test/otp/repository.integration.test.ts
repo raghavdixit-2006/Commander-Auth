@@ -38,7 +38,7 @@ describe('DrizzleOtpRepository (integration)', () => {
   });
 
   beforeEach(async () => {
-    await pool.query('truncate table otp.otp_outbox, otp.verifications');
+    await pool.query('truncate table otp.idempotency_keys, otp.otp_outbox, otp.verifications');
   });
 
   let sequence = 0;
@@ -79,6 +79,112 @@ describe('DrizzleOtpRepository (integration)', () => {
 
     return (result.rows as Array<{ status: string }>).map((row) => row.status);
   }
+
+  const IDEMPOTENCY_NOW = new Date('2026-01-01T00:00:00.000Z');
+
+  function claimInput(
+    overrides: Partial<Parameters<DrizzleOtpRepository['claimIdempotency']>[0]> = {},
+  ): Parameters<DrizzleOtpRepository['claimIdempotency']>[0] {
+    return {
+      clientId: CLIENT_ID,
+      key: `key-${randomUUID()}`,
+      requestHash: 'a'.repeat(64),
+      now: IDEMPOTENCY_NOW,
+      expiresAt: new Date(IDEMPOTENCY_NOW.getTime() + 86_400_000),
+      ...overrides,
+    };
+  }
+
+  it('acquires an idempotency key once, then replays the completed response', async () => {
+    const input = claimInput();
+
+    expect(await repository.claimIdempotency(input)).toEqual({ kind: 'acquired' });
+    expect(await repository.claimIdempotency(input)).toEqual({ kind: 'in_progress' });
+
+    await repository.completeIdempotency(CLIENT_ID, input.key, input.requestHash, {
+      id: 'verification-1',
+    });
+
+    expect(await repository.claimIdempotency(input)).toEqual({
+      kind: 'replay',
+      response: { id: 'verification-1' },
+    });
+    expect(await repository.claimIdempotency({ ...input, requestHash: 'b'.repeat(64) })).toEqual({
+      kind: 'reused',
+    });
+  });
+
+  it('never lets two concurrent first requests both acquire the key', async () => {
+    const input = claimInput();
+
+    const claims = await Promise.all([
+      repository.claimIdempotency(input),
+      repository.claimIdempotency(input),
+    ]);
+
+    expect(claims.map((claim) => claim.kind).sort()).toEqual(['acquired', 'in_progress']);
+  });
+
+  it('scopes idempotency keys by client', async () => {
+    const input = claimInput();
+
+    expect(await repository.claimIdempotency(input)).toEqual({ kind: 'acquired' });
+    expect(await repository.claimIdempotency({ ...input, clientId: OTHER_CLIENT_ID })).toEqual({
+      kind: 'acquired',
+    });
+  });
+
+  it('releases an incomplete claim but never a completed one', async () => {
+    const input = claimInput();
+
+    await repository.claimIdempotency(input);
+    await repository.releaseIdempotency(CLIENT_ID, input.key, input.requestHash);
+    expect(await repository.claimIdempotency(input)).toEqual({ kind: 'acquired' });
+
+    await repository.completeIdempotency(CLIENT_ID, input.key, input.requestHash, { ok: true });
+    await repository.releaseIdempotency(CLIENT_ID, input.key, input.requestHash);
+    expect(await repository.claimIdempotency(input)).toEqual({
+      kind: 'replay',
+      response: { ok: true },
+    });
+  });
+
+  it('reclaims an expired key with a new request', async () => {
+    const input = claimInput({ expiresAt: new Date(IDEMPOTENCY_NOW.getTime() + 1_000) });
+
+    await repository.claimIdempotency(input);
+    await repository.completeIdempotency(CLIENT_ID, input.key, input.requestHash, { first: true });
+
+    const later = new Date(IDEMPOTENCY_NOW.getTime() + 2_000);
+    const reclaimed = {
+      ...input,
+      now: later,
+      expiresAt: new Date(later.getTime() + 86_400_000),
+      requestHash: 'c'.repeat(64),
+    };
+
+    expect(await repository.claimIdempotency(reclaimed)).toEqual({ kind: 'acquired' });
+    expect(await repository.claimIdempotency(reclaimed)).toEqual({ kind: 'in_progress' });
+  });
+
+  it('purges only expired idempotency rows, in batches', async () => {
+    const expiredAt = new Date(IDEMPOTENCY_NOW.getTime() - 1_000);
+
+    for (let index = 0; index < 3; index += 1) {
+      await repository.claimIdempotency(
+        claimInput({ key: `expired-${index}`, expiresAt: expiredAt }),
+      );
+    }
+
+    await repository.claimIdempotency(claimInput({ key: 'still-valid' }));
+
+    expect(await repository.purgeExpiredIdempotency(IDEMPOTENCY_NOW, 2)).toBe(2);
+    expect(await repository.purgeExpiredIdempotency(IDEMPOTENCY_NOW, 2)).toBe(1);
+    expect(await repository.purgeExpiredIdempotency(IDEMPOTENCY_NOW, 2)).toBe(0);
+
+    const remaining = await pool.query('select key from otp.idempotency_keys');
+    expect(remaining.rows).toEqual([{ key: 'still-valid' }]);
+  });
 
   it('creates the verification and its outbox row together', async () => {
     const input = newVerification();

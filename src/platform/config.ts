@@ -42,6 +42,8 @@ const envSchema = z
     OTP_RATE_LIMIT_CLIENT_PER_MINUTE: z.coerce.number().int().min(1).default(60),
     OTP_RATE_LIMIT_EMAIL_PER_HOUR: z.coerce.number().int().min(1).default(5),
     OTP_RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).default(30),
+    // How long a generate/resend `Idempotency-Key` replay stays valid.
+    IDEMPOTENCY_TTL_SECONDS: z.coerce.number().int().min(60).max(604_800).default(86_400),
 
     // Delivery. Mailpit is the local default; Resend is the production provider.
     EMAIL_PROVIDER: z.enum(['mailpit', 'resend']).default('mailpit'),

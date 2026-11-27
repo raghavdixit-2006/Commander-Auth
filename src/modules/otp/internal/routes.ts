@@ -1,5 +1,6 @@
-import type { FastifyBaseLogger } from 'fastify';
+import type { FastifyBaseLogger, FastifyRequest } from 'fastify';
 import { type AuthGuard, requireClient } from '../../../platform/auth-context.js';
+import { AppError } from '../../../platform/errors.js';
 import type { AppInstance } from '../../../platform/fastify.js';
 import { BEARER_SECURITY, errorResponses } from '../../../platform/openapi.js';
 import type {
@@ -21,6 +22,40 @@ export interface OtpApi {
 export interface OtpRouteDependencies {
   authenticate: AuthGuard;
   service: OtpApi;
+}
+
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{8,128}$/;
+
+const idempotencyHeaders: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    'idempotency-key': {
+      type: 'string',
+      description:
+        'Optional. Replays the original response when the same key and body are retried within the TTL. A different body returns 409.',
+    },
+  },
+};
+
+function readIdempotencyKey(request: FastifyRequest): string | undefined {
+  const raw = request.headers['idempotency-key'];
+
+  if (raw === undefined) {
+    return undefined;
+  }
+
+  const value = Array.isArray(raw) ? raw[0] : raw;
+
+  if (!value || !IDEMPOTENCY_KEY_PATTERN.test(value)) {
+    throw new AppError({
+      status: 400,
+      code: 'INVALID_IDEMPOTENCY_KEY',
+      message:
+        'Idempotency-Key must be 8-128 characters from A-Z, a-z, 0-9, dot, underscore, colon, or hyphen.',
+    });
+  }
+
+  return value;
 }
 
 const verificationResponse: Record<string, unknown> = {
@@ -113,6 +148,7 @@ export function registerOtpRoutes<L extends FastifyBaseLogger>(
         description:
           'Creates a verification, stores an encrypted delivery in the outbox, and returns the verification state. The code is only sent by email.',
         security: BEARER_SECURITY,
+        headers: idempotencyHeaders,
         body: generateBody,
         response: {
           201: verificationResponse,
@@ -122,9 +158,11 @@ export function registerOtpRoutes<L extends FastifyBaseLogger>(
     },
     async (request, reply) => {
       const client = requireClient(request);
+      const idempotencyKey = readIdempotencyKey(request);
       const result = await deps.service.generate(request.body as GenerateOtpInput, {
         clientId: client.clientId,
         ip: request.ip,
+        idempotencyKey,
       });
 
       return reply.code(201).header('location', `/v1/otp/verifications/${result.id}`).send(result);
@@ -141,6 +179,7 @@ export function registerOtpRoutes<L extends FastifyBaseLogger>(
         description:
           'Rotates the code inside the same verification, resets attempts, restarts the TTL, and supersedes the previous pending email. Only the newest code is valid.',
         security: BEARER_SECURITY,
+        headers: idempotencyHeaders,
         body: resendBody,
         response: {
           200: verificationResponse,
@@ -150,10 +189,12 @@ export function registerOtpRoutes<L extends FastifyBaseLogger>(
     },
     async (request) => {
       const client = requireClient(request);
+      const idempotencyKey = readIdempotencyKey(request);
 
       return deps.service.resend(request.body as ResendOtpInput, {
         clientId: client.clientId,
         ip: request.ip,
+        idempotencyKey,
       });
     },
   );

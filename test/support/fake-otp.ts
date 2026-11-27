@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  ClaimIdempotencyInput,
   CreateVerificationRecord,
+  IdempotencyClaim,
   OtpRepository,
   ResendOutcome,
   RotateForResendRecord,
@@ -12,6 +14,15 @@ import type {
   VerifyOutcome,
 } from '../../src/modules/otp/internal/store.js';
 import type { OutboxBacklog } from '../../src/platform/ops.js';
+
+interface StoredIdempotency {
+  clientId: string;
+  key: string;
+  requestHash: string;
+  response: Record<string, unknown> | null;
+  createdAt: Date;
+  expiresAt: Date;
+}
 
 interface StoredChallenge {
   hash: string;
@@ -128,6 +139,7 @@ function pendingOutbox(verificationId: string, payloadEncrypted: string, now: Da
 export class FakeOtpRepository implements OtpRepository {
   readonly verifications = new Map<string, VerificationRow>();
   readonly outbox: OutboxRow[] = [];
+  readonly idempotency = new Map<string, StoredIdempotency>();
 
   constructor(private readonly clock: () => Date) {}
 
@@ -316,6 +328,73 @@ export class FakeOtpRepository implements OtpRepository {
     row.status = 'DEAD';
     row.lastError = error;
     row.updatedAt = now;
+  }
+
+  async claimIdempotency(input: ClaimIdempotencyInput): Promise<IdempotencyClaim> {
+    const mapKey = `${input.clientId}:${input.key}`;
+    const existing = this.idempotency.get(mapKey);
+
+    if (existing && existing.expiresAt.getTime() <= input.now.getTime()) {
+      existing.requestHash = input.requestHash;
+      existing.response = null;
+      existing.createdAt = input.now;
+      existing.expiresAt = input.expiresAt;
+      return { kind: 'acquired' };
+    }
+
+    if (!existing) {
+      this.idempotency.set(mapKey, {
+        clientId: input.clientId,
+        key: input.key,
+        requestHash: input.requestHash,
+        response: null,
+        createdAt: input.now,
+        expiresAt: input.expiresAt,
+      });
+      return { kind: 'acquired' };
+    }
+
+    if (existing.requestHash !== input.requestHash) {
+      return { kind: 'reused' };
+    }
+
+    return existing.response === null
+      ? { kind: 'in_progress' }
+      : { kind: 'replay', response: existing.response };
+  }
+
+  async completeIdempotency(
+    clientId: string,
+    key: string,
+    requestHash: string,
+    response: Record<string, unknown>,
+  ): Promise<void> {
+    const existing = this.idempotency.get(`${clientId}:${key}`);
+
+    if (existing && existing.requestHash === requestHash && existing.response === null) {
+      existing.response = response;
+    }
+  }
+
+  async releaseIdempotency(clientId: string, key: string, requestHash: string): Promise<void> {
+    const mapKey = `${clientId}:${key}`;
+    const existing = this.idempotency.get(mapKey);
+
+    if (existing && existing.requestHash === requestHash && existing.response === null) {
+      this.idempotency.delete(mapKey);
+    }
+  }
+
+  async purgeExpiredIdempotency(cutoff: Date, limit: number): Promise<number> {
+    const expired = [...this.idempotency.entries()]
+      .filter(([, row]) => row.expiresAt < cutoff)
+      .slice(0, limit);
+
+    for (const [mapKey] of expired) {
+      this.idempotency.delete(mapKey);
+    }
+
+    return expired.length;
   }
 
   async backlog(): Promise<OutboxBacklog> {
