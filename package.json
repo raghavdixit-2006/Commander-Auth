@@ -22,7 +22,10 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:migrate:prod": "node dist/migrate.js",
     "db:studio": "drizzle-kit studio",
+    "docker:build": "docker build -t otpaas:local .",
+    "docker:build:staging": "docker build -t otpaas:staging .",
     "seed": "tsx scripts/seed-client.ts",
     "create-api-key": "tsx scripts/create-api-key.ts",
     "peek-outbox": "tsx scripts/peek-outbox.ts"

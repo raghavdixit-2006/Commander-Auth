@@ -19,6 +19,10 @@ node dist/worker.js   # delivery worker
 They share `DATABASE_URL` and `REDIS_URL`. Run **both**; without the worker,
 verifications are created and emails never leave the outbox.
 
+The same two entry points are the default and an override in the container
+image (see [Container image](#container-image)). The artifact is identical
+across environments; only the command and configuration differ.
+
 | Process | Scale signal                  | Notes                                                |
 | ------- | ----------------------------- | ---------------------------------------------------- |
 | API     | Request rate / CPU            | Stateless; scale horizontally behind a load balancer |
@@ -26,6 +30,71 @@ verifications are created and emails never leave the outbox.
 
 Use a process supervisor (systemd, Kubernetes Deployment, ECS service, Fly
 Machines, Render, etc.) so a crashed process is restarted.
+
+## Container image
+
+The `Dockerfile` builds one multi-stage image from Node 24 Alpine. The runtime
+stage contains production dependencies only, runs as the non-root `app` user,
+and ships `dist/` plus `drizzle/`. No secrets or `.env` file are baked in.
+
+```bash
+docker build -t otpaas:local .
+
+# Apply migrations first, using the same tag.
+docker run --rm --env-file .env otpaas:local node dist/migrate.js
+
+# API (the image's default CMD).
+docker run --env-file .env -p 8080:8080 otpaas:local
+
+# Worker.
+docker run --env-file .env otpaas:local node dist/worker.js
+```
+
+A Compose overlay for local staging/bundled runs:
+
+```yaml
+services:
+  api:
+    image: otpaas:local
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://otpaas:otpaas@postgres:5432/otpaas
+      REDIS_URL: redis://redis:6379
+      MAILPIT_API_URL: http://mailpit:8025
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: otpaas:local
+    command: ["node", "dist/worker.js"]
+    env_file: .env
+    environment:
+      # Same values as api.
+      NODE_ENV: production
+      DATABASE_URL: postgres://otpaas:otpaas@postgres:5432/otpaas
+      REDIS_URL: redis://redis:6379
+      MAILPIT_API_URL: http://mailpit:8025
+    depends_on:
+      api:
+        condition: service_started
+```
+
+Notes:
+
+- Use service DNS names (`postgres`, `redis`, `mailpit`) on the Compose
+  network. Published ports bound to `127.0.0.1` are not reachable through
+  `host.docker.internal`.
+- Do not run the migration job as a long-lived service. Run it as a one-shot
+  job or init container before the API and worker roll out.
+- `DATABASE_URL`, `REDIS_URL`, and `MAILPIT_API_URL`/`RESEND_API_KEY` must be
+  overridden for the target network; `--env-file` alone keeps the localhost
+  values from `.env`.
 
 ## Configuration
 
@@ -139,6 +208,13 @@ repository:
 DATABASE_URL=postgres://... pnpm db:migrate
 ```
 
+With the container image, run the compiled migrator instead (no dev
+dependencies or `drizzle-kit` in the runtime stage):
+
+```bash
+docker run --rm -e DATABASE_URL=postgres://... otpaas:local node dist/migrate.js
+```
+
 Run migrations **before** rolling out a new API/worker version. The schema is
 additive; a rolling deploy of old and new processes is safe as long as the
 migration is applied first.
@@ -148,7 +224,7 @@ the SQL.
 
 ## Health checks
 
-The API exposes two probes:
+The API exposes two probes (the image listens on `8080` by default):
 
 | Endpoint            | Use                                                           |
 | ------------------- | ------------------------------------------------------------- |

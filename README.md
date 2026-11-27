@@ -22,6 +22,7 @@ src/
     usage/           event log, queries
   server.ts          HTTP entry point
   worker.ts          outbox relay and delivery retries
+  migrate.ts         compiled migration entry point for deploy jobs
 ```
 
 ### Module rules
@@ -92,7 +93,10 @@ pnpm start            # run the compiled build
 pnpm start:worker     # run the compiled delivery worker
 pnpm db:generate      # generate a migration from schema changes
 pnpm db:migrate       # apply migrations
+pnpm db:migrate:prod  # apply migrations from the compiled build (dist/migrate.js)
 pnpm db:studio        # open Drizzle Studio
+pnpm docker:build     # build the container image (otpaas:local)
+pnpm docker:build:staging # build the container image (otpaas:staging)
 pnpm seed             # create the demo tenant (idempotent)
 pnpm create-api-key   # issue an API key for a client (prints it once)
 pnpm peek-outbox      # decrypt and print pending OTP deliveries (local only)
@@ -101,6 +105,24 @@ pnpm peek-outbox      # decrypt and print pending OTP deliveries (local only)
 Postgres is published on **5433**, not 5432, because a native PostgreSQL
 installation commonly occupies 5432 on Windows. Change the mapping in
 `docker-compose.yml` and `DATABASE_URL` if that does not apply to you.
+
+## Container image
+
+The `Dockerfile` produces one production image that runs three commands:
+
+```powershell
+docker build -t otpaas:local .
+
+docker run --rm --env-file .env otpaas:local node dist/migrate.js  # migrations
+docker run --env-file .env -p 8080:8080 otpaas:local               # API (default CMD)
+docker run --env-file .env otpaas:local node dist/worker.js        # worker
+```
+
+The runtime stage is Node 24 Alpine with production dependencies only, runs as
+the non-root `app` user, and carries `dist/` plus `drizzle/`. `node dist/server.js`
+and `node dist/worker.js` are the same artifact, so a single tag is promoted
+from staging to production. See [Deployment](docs/deployment.md#container-image)
+for a Compose example and the migration-before-rollout sequence.
 
 ## Health
 
@@ -268,6 +290,7 @@ back to other modules' tables.
 - [x] Phase 5 — delivery: Mailpit/Resend, branded templates, outbox worker, retries
 - [x] Phase 6 — usage: event log, tenant-scoped summary, fire-and-forget recording
 - [x] Phase 7 — hardening: OpenAPI, security headers, body limits, CI, docs
+- [x] Phase 8 — packaging: multi-stage image, compiled migration job, staging dry run
 
 Post-V1: tenant self-service dashboard, idempotency keys on generate/resend,
 retention jobs, and publishing the OpenAPI document as a build artifact.
