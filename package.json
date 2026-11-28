@@ -6,7 +6,7 @@
   "description": "Multi-tenant email OTP-as-a-Service backend",
   "packageManager": "pnpm@12.23.0",
   "engines": {
-    "node": ">=24"
+    "node": ">=22.9"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -36,6 +36,7 @@
     "demo": "tsx demo/server.ts"
   },
   "dependencies": {
+    "@fastify/cors": "^11.4.3",
     "@fastify/swagger": "^9.9.5",
     "@fastify/swagger-ui": "^6.1.5",
     "@prometheus-io/client": "^0.16.1",

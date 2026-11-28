@@ -100,6 +100,26 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...validEnv, DASHBOARD_ENABLED: 'yes' })).toThrow(ConfigError);
   });
 
+  it('falls back to SERVER_PORT when PORT is not set', () => {
+    expect(loadConfig(validEnv).PORT).toBe(8080);
+    expect(loadConfig({ ...validEnv, SERVER_PORT: '9090' }).PORT).toBe(9090);
+    expect(loadConfig({ ...validEnv, PORT: '', SERVER_PORT: '9090' }).PORT).toBe(9090);
+    expect(loadConfig({ ...validEnv, PORT: '8081', SERVER_PORT: '9090' }).PORT).toBe(8081);
+  });
+
+  it('keeps the CORS allowlist as a string and treats blank as unset', () => {
+    expect(loadConfig(validEnv).CORS_ALLOWED_ORIGINS).toBeUndefined();
+    expect(
+      loadConfig({ ...validEnv, CORS_ALLOWED_ORIGINS: '' }).CORS_ALLOWED_ORIGINS,
+    ).toBeUndefined();
+    expect(
+      loadConfig({
+        ...validEnv,
+        CORS_ALLOWED_ORIGINS: 'https://app.vercel.app, https://*.vercel.app',
+      }).CORS_ALLOWED_ORIGINS,
+    ).toBe('https://app.vercel.app, https://*.vercel.app');
+  });
+
   it('requires a Resend API key when Resend is selected', () => {
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend' })).toThrow(ConfigError);
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend', RESEND_API_KEY: '' })).toThrow(

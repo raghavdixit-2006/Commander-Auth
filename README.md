@@ -5,6 +5,7 @@ send and verify one-time codes for their own users.
 
 - [Architecture](docs/architecture.md) — modules, data ownership, delivery pipeline
 - [Deployment](docs/deployment.md) — configuration, migrations, Resend, runbook
+- [Split deployment](docs/split-deployment.md) — Vercel console + Botkeep API, CORS, deploy branches
 - Interactive API documentation is served at `/docs` (spec at `/docs/json`).
 
 ## Architecture
@@ -45,19 +46,19 @@ root; neither module imports the other's internals.
 
 ## Stack
 
-| Concern            | Choice                      |
-| ------------------ | --------------------------- |
-| Runtime            | Node.js 24 LTS              |
-| Language           | TypeScript (strict)         |
-| HTTP               | Fastify 5                   |
-| Validation         | Zod 4                       |
-| Database           | PostgreSQL 17 + Drizzle ORM |
-| Cache / OTP store  | Redis 7                     |
-| Email (local)      | Mailpit                     |
-| Email (production) | Resend                      |
-| Logging            | Pino                        |
-| Tests              | Vitest                      |
-| Lint / format      | Biome                       |
+| Concern            | Choice                        |
+| ------------------ | ----------------------------- |
+| Runtime            | Node.js 24 LTS (minimum 22.9) |
+| Language           | TypeScript (strict)           |
+| HTTP               | Fastify 5                     |
+| Validation         | Zod 4                         |
+| Database           | PostgreSQL 17 + Drizzle ORM   |
+| Cache / OTP store  | Redis 7                       |
+| Email (local)      | Mailpit                       |
+| Email (production) | Resend                        |
+| Logging            | Pino                          |
+| Tests              | Vitest                        |
+| Lint / format      | Biome                         |
 
 ## Local development
 
@@ -102,7 +103,7 @@ See [demo/README.md](demo/README.md) for details.
 The API serves a tenant console at http://localhost:8080/dashboard/. Sign in
 with an API key that has `client:read`, `client:write`, `usage:read`,
 `otp:read`, and `keys:manage`. The key is kept in `sessionStorage` and never
-leaves the browser except as the `Authorization` header on same-origin calls.
+leaves the browser except as the `Authorization` header on API calls.
 
 The console has five pages:
 
@@ -114,9 +115,13 @@ The console has five pages:
 | API keys      | List, create, and revoke keys; new keys default to the caller's scopes |
 | Branding      | Display name, HTTPS logo URL, and brand colour with a live preview     |
 
-It is plain HTML, CSS, and JS in `public/dashboard/`, loaded into memory at
-startup. No build step, no external fonts or scripts. Set
-`DASHBOARD_ENABLED=false` to remove the routes.
+It is plain HTML, CSS, and JS in `public/dashboard/`, plus a small `config.js`
+that supplies the API origin, loaded into memory at startup. No build step, no
+external fonts or scripts. Set `DASHBOARD_ENABLED=false` to remove the routes.
+
+The console can also run on Vercel while the API runs on Botkeep. That setup
+uses a separate branch for each host and an explicit CORS allowlist; see
+[Split deployment](docs/split-deployment.md).
 
 ## Commands
 

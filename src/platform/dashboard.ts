@@ -5,7 +5,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { AppInstance } from './fastify.js';
 
 /**
- * Static tenant console. Three files, no build step, and no external requests:
+ * Static tenant console. Four files, no build step, and no external requests:
  * everything is loaded into memory once at startup so serving a page never
  * touches the disk.
  *
@@ -35,16 +35,18 @@ export interface DashboardAssets {
   html: string;
   css: string;
   js: string;
+  config: string;
 }
 
 export async function loadDashboardAssets(root = DEFAULT_ROOT): Promise<DashboardAssets> {
-  const [html, css, js] = await Promise.all([
+  const [html, css, js, config] = await Promise.all([
     readFile(join(root, 'index.html'), 'utf8'),
     readFile(join(root, 'app.css'), 'utf8'),
     readFile(join(root, 'app.js'), 'utf8'),
+    readFile(join(root, 'config.js'), 'utf8'),
   ]);
 
-  return { html, css, js };
+  return { html, css, js, config };
 }
 
 export interface DashboardOptions {
@@ -72,5 +74,9 @@ export function registerDashboard<L extends FastifyBaseLogger>(
 
   app.get('/dashboard/app.js', async (_request, reply) =>
     reply.headers(headers).type('text/javascript; charset=utf-8').send(options.assets.js),
+  );
+
+  app.get('/dashboard/config.js', async (_request, reply) =>
+    reply.headers(headers).type('text/javascript; charset=utf-8').send(options.assets.config),
   );
 }

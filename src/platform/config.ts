@@ -44,6 +44,10 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((value) => value === 'true'),
+    // Browser origins allowed to call the API cross-origin, comma separated.
+    // Supports an exact origin (https://app.example.com) or a subdomain
+    // wildcard (https://*.vercel.app). Empty keeps the API same-origin only.
+    CORS_ALLOWED_ORIGINS: optionalString,
     // HMAC pepper applied to API key secrets before storage. A leaked database
     // dump alone is then useless without this value. Rotating it invalidates
     // existing keys; bump API_KEY_PEPPER_VERSION at the same time.
@@ -139,7 +143,16 @@ export class ConfigError extends Error {
  * instead of carrying `undefined` into the rest of the app.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const result = envSchema.safeParse(env);
+  // Some hosts (Botkeep, for example) inject the assigned HTTP port as
+  // SERVER_PORT instead of PORT. Treat it as PORT when PORT is not set.
+  const normalizedEnv =
+    (env.PORT === undefined || env.PORT.trim() === '') &&
+    env.SERVER_PORT !== undefined &&
+    env.SERVER_PORT.trim() !== ''
+      ? { ...env, PORT: env.SERVER_PORT }
+      : env;
+
+  const result = envSchema.safeParse(normalizedEnv);
 
   if (!result.success) {
     const issues = result.error.issues.map(

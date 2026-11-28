@@ -2,13 +2,19 @@
  * OTPaaS tenant console.
  *
  * A dependency-free ES module. Everything is rendered from data returned by the
- * same-origin API, and every interpolated value goes through `esc`. The API key
- * lives in sessionStorage and is sent as a bearer token; no cookies are used.
+ * API, and every interpolated value goes through `esc`. The API key lives in
+ * sessionStorage and is sent as a bearer token; no cookies are used.
+ *
+ * `window.OTPAAS_API_BASE` is written by config.js. It is empty when the API
+ * serves the console, and an absolute origin when the console is hosted
+ * separately (for example on Vercel).
  */
 
 const KEY_STORAGE = 'otpaas.console.key';
 const DAY_MS = 86_400_000;
 const PAGE_SIZE = 20;
+
+const API_BASE = (window.OTPAAS_API_BASE ?? '').trim().replace(/\/+$/, '');
 
 const ROUTES = new Set(['overview', 'verifications', 'deliveries', 'keys', 'branding']);
 
@@ -78,6 +84,11 @@ const tenantEmailEl = document.getElementById('tenantEmail');
 const tenantAvatarEl = document.getElementById('tenantAvatar');
 const toastsEl = document.getElementById('toasts');
 const dialogEl = document.getElementById('dialog');
+const docsLink = document.getElementById('docsLink');
+
+if (docsLink && API_BASE) {
+  docsLink.href = `${API_BASE}/docs`;
+}
 
 // ---------------------------------------------------------------------------
 // Small utilities
@@ -287,7 +298,7 @@ async function api(path, options = {}) {
     init.body = JSON.stringify(options.body);
   }
 
-  const response = await fetch(path, init);
+  const response = await fetch(`${API_BASE}${path}`, init);
   const text = await response.text();
   let payload = null;
 

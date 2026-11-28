@@ -8,6 +8,7 @@ import { createNotificationReadModel } from './modules/notification/index.js';
 import { createOtpModule } from './modules/otp/index.js';
 import { createUsageModule } from './modules/usage/index.js';
 import { loadConfig } from './platform/config.js';
+import { parseAllowedOrigins, registerCors } from './platform/cors.js';
 import { loadDashboardAssets, registerDashboard } from './platform/dashboard.js';
 import { createDatabase } from './platform/db.js';
 import { registerErrorHandlers } from './platform/errors.js';
@@ -80,6 +81,9 @@ async function main(): Promise<void> {
     // in a PATCH into a silent no-op. Reject instead when a schema forbids them.
     ajv: { customOptions: { removeAdditional: false } },
   });
+
+  // Must run before routes so a preflight is answered before auth runs.
+  await registerCors(app, parseAllowedOrigins(config.CORS_ALLOWED_ORIGINS));
 
   // Must run before routes so the generator captures their schemas.
   await registerOpenApi(app, { enabled: config.OPENAPI_ENABLED, version: '0.1.0' });

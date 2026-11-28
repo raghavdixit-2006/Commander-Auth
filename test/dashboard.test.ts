@@ -15,6 +15,7 @@ beforeAll(async () => {
     writeFile(join(root, 'index.html'), '<!doctype html><title>Console</title>'),
     writeFile(join(root, 'app.css'), 'body { color: #111; }'),
     writeFile(join(root, 'app.js'), 'console.log("console");'),
+    writeFile(join(root, 'config.js'), 'window.OTPAAS_API_BASE = "";'),
   ]);
 
   app = Fastify({ genReqId: () => 'req_test' });
@@ -28,11 +29,12 @@ afterAll(async () => {
 });
 
 describe('loadDashboardAssets', () => {
-  it('reads the three files from the supplied root', async () => {
+  it('reads the four files from the supplied root', async () => {
     await expect(loadDashboardAssets(root)).resolves.toEqual({
       html: '<!doctype html><title>Console</title>',
       css: 'body { color: #111; }',
       js: 'console.log("console");',
+      config: 'window.OTPAAS_API_BASE = "";',
     });
   });
 
@@ -67,9 +69,10 @@ describe('dashboard routes', () => {
     expect(response.body).toContain('<title>Console</title>');
   });
 
-  it('serves the stylesheet and script with their own content types', async () => {
+  it('serves the stylesheet and scripts with their own content types', async () => {
     const css = await app.inject({ method: 'GET', url: '/dashboard/app.css' });
     const js = await app.inject({ method: 'GET', url: '/dashboard/app.js' });
+    const config = await app.inject({ method: 'GET', url: '/dashboard/config.js' });
 
     expect(css.statusCode).toBe(200);
     expect(css.headers['content-type']).toBe('text/css; charset=utf-8');
@@ -77,6 +80,9 @@ describe('dashboard routes', () => {
     expect(js.statusCode).toBe(200);
     expect(js.headers['content-type']).toBe('text/javascript; charset=utf-8');
     expect(js.body).toBe('console.log("console");');
+    expect(config.statusCode).toBe(200);
+    expect(config.headers['content-type']).toBe('text/javascript; charset=utf-8');
+    expect(config.body).toBe('window.OTPAAS_API_BASE = "";');
   });
 
   it('does not expose other files', async () => {
