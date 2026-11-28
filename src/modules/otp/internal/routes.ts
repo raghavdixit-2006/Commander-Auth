@@ -3,13 +3,14 @@ import { type AuthGuard, requireClient } from '../../../platform/auth-context.js
 import { AppError } from '../../../platform/errors.js';
 import type { AppInstance } from '../../../platform/fastify.js';
 import { BEARER_SECURITY, errorResponses } from '../../../platform/openapi.js';
-import type {
-  GenerateOtpInput,
-  ResendOtpInput,
-  VerificationView,
-  VerifyOtpInput,
+import {
+  type GenerateOtpInput,
+  type ResendOtpInput,
+  VERIFICATION_STATUSES,
+  type VerificationView,
+  type VerifyOtpInput,
 } from './schema.js';
-import type { RequestContext, VerifyView } from './service.js';
+import type { RequestContext, VerificationListPage, VerifyView } from './service.js';
 
 /** Narrow surface the routes need. `OtpService` implements it. */
 export interface OtpApi {
@@ -17,6 +18,7 @@ export interface OtpApi {
   resend(input: ResendOtpInput, context: RequestContext): Promise<VerificationView>;
   verify(input: VerifyOtpInput, context: RequestContext): Promise<VerifyView>;
   getStatus(verificationId: string, clientId: string): Promise<VerificationView>;
+  list(clientId: string, query: unknown): Promise<VerificationListPage>;
 }
 
 export interface OtpRouteDependencies {
@@ -134,6 +136,41 @@ const statusParams: Record<string, unknown> = {
   },
 };
 
+const verificationListItemResponse: Record<string, unknown> = {
+  ...verificationResponse,
+  required: [...(verificationResponse.required as string[]), 'email'],
+  properties: {
+    ...(verificationResponse.properties as Record<string, unknown>),
+    email: { type: 'string', format: 'email' },
+  },
+};
+
+const verificationListResponse: Record<string, unknown> = {
+  type: 'object',
+  required: ['items', 'nextCursor'],
+  properties: {
+    items: { type: 'array', items: verificationListItemResponse },
+    nextCursor: {
+      type: 'string',
+      nullable: true,
+      description: 'Pass as `cursor` to fetch the next page. Null on the last page.',
+    },
+  },
+};
+
+const verificationListQuery: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+    cursor: { type: 'string', description: 'Opaque cursor returned by a previous page.' },
+    status: {
+      type: 'string',
+      enum: [...VERIFICATION_STATUSES],
+      description: 'Optional status filter.',
+    },
+  },
+};
+
 export function registerOtpRoutes<L extends FastifyBaseLogger>(
   app: AppInstance<L>,
   deps: OtpRouteDependencies,
@@ -223,6 +260,30 @@ export function registerOtpRoutes<L extends FastifyBaseLogger>(
         clientId: client.clientId,
         ip: request.ip,
       });
+    },
+  );
+
+  app.get(
+    '/v1/otp/verifications',
+    {
+      preHandler: deps.authenticate('otp:read'),
+      schema: {
+        tags: ['OTP'],
+        summary: 'List verifications',
+        description:
+          'Returns the tenant’s verifications, newest first, with keyset pagination. Use `cursor` from the previous response to fetch the next page.',
+        security: BEARER_SECURITY,
+        querystring: verificationListQuery,
+        response: {
+          200: verificationListResponse,
+          ...errorResponses(),
+        },
+      },
+    },
+    async (request) => {
+      const client = requireClient(request);
+
+      return deps.service.list(client.clientId, request.query);
     },
   );
 

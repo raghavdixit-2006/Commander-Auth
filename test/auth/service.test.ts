@@ -87,7 +87,7 @@ describe('AuthService', () => {
     const { service } = build();
     const created = await service.createApiKey({ clientId: CLIENT_ID });
 
-    const revoked = await service.revokeApiKey(created.id);
+    const revoked = await service.revokeApiKey(created.id, CLIENT_ID);
 
     expect(revoked?.revokedAt).toBe(NOW.toISOString());
     await expect(service.validate(created.key)).rejects.toMatchObject({ status: 401 });
@@ -97,9 +97,19 @@ describe('AuthService', () => {
     const { service } = build();
     const created = await service.createApiKey({ clientId: CLIENT_ID });
 
-    await service.revokeApiKey(created.id);
+    await service.revokeApiKey(created.id, CLIENT_ID);
 
-    expect(await service.revokeApiKey(created.id)).toBeNull();
+    expect(await service.revokeApiKey(created.id, CLIENT_ID)).toBeNull();
+  });
+
+  it('refuses to revoke another tenant’s key', async () => {
+    const { service } = build();
+    const created = await service.createApiKey({ clientId: CLIENT_ID });
+
+    expect(
+      await service.revokeApiKey(created.id, '20000000-0000-4000-8000-000000000002'),
+    ).toBeNull();
+    expect((await service.listApiKeys(CLIENT_ID))[0]?.revokedAt).toBeNull();
   });
 
   it('rejects an expired key', async () => {

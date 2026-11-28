@@ -18,7 +18,7 @@ export interface ApiKeysRepository {
   create(input: CreateApiKeyRecord): Promise<ApiKeyRow>;
   findByPublicIdentifier(publicIdentifier: string): Promise<ApiKeyRow | null>;
   touchLastUsedAt(id: string, olderThan: Date): Promise<void>;
-  revoke(id: string, revokedAt: Date): Promise<ApiKeyRow | null>;
+  revoke(id: string, clientId: string, revokedAt: Date): Promise<ApiKeyRow | null>;
   listByClient(clientId: string): Promise<ApiKeyRow[]>;
 }
 
@@ -59,11 +59,11 @@ export class DrizzleApiKeysRepository implements ApiKeysRepository {
       );
   }
 
-  async revoke(id: string, revokedAt: Date): Promise<ApiKeyRow | null> {
+  async revoke(id: string, clientId: string, revokedAt: Date): Promise<ApiKeyRow | null> {
     const rows = await this.db
       .update(apiKeys)
       .set({ revokedAt })
-      .where(and(eq(apiKeys.id, id), isNull(apiKeys.revokedAt)))
+      .where(and(eq(apiKeys.id, id), eq(apiKeys.clientId, clientId), isNull(apiKeys.revokedAt)))
       .returning();
 
     return rows[0] ?? null;

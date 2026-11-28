@@ -1,12 +1,17 @@
 import { hostname } from 'node:os';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { FastifyBaseLogger } from 'fastify';
 import type { Logger } from 'pino';
+import type { AuthGuard } from '../../platform/auth-context.js';
 import type { OutboxHandoff } from '../../platform/delivery.js';
+import type { AppInstance } from '../../platform/fastify.js';
 import type { DeliveryOutcome } from '../../platform/metrics.js';
 import type { DeliveryBacklog } from '../../platform/ops.js';
 import type { UsageRecorder } from '../../platform/usage.js';
 import { createEmailProvider, type EmailProviderConfig } from './internal/providers.js';
+import { type DeliveryListPage, NotificationReadService } from './internal/read-model.js';
 import { DrizzleNotificationRepository } from './internal/repository.js';
+import { registerNotificationRoutes } from './internal/routes.js';
 import { type BrandingLookup, type DeliveryLimits, DeliveryWorker } from './internal/worker.js';
 
 export interface CreateNotificationModuleOptions {
@@ -60,6 +65,30 @@ export function createNotificationModule(
   return { repository, worker };
 }
 
+/**
+ * Read-only surface for the API process. It never constructs a provider or a
+ * worker, so serving delivery history cannot accidentally start a send loop.
+ */
+export interface NotificationReadModel {
+  list(clientId: string, query: unknown): Promise<DeliveryListPage>;
+  registerRoutes<L extends FastifyBaseLogger>(
+    app: AppInstance<L>,
+    deps: { authenticate: AuthGuard },
+  ): void;
+}
+
+export function createNotificationReadModel(db: NodePgDatabase): NotificationReadModel {
+  const repository = new DrizzleNotificationRepository(db);
+  const service = new NotificationReadService(repository);
+
+  return {
+    list: (clientId, query) => service.list(clientId, query),
+    registerRoutes(app, deps) {
+      registerNotificationRoutes(app, { authenticate: deps.authenticate, service });
+    },
+  };
+}
+
 /** Out-of-band maintenance surface used by the retention and ops jobs. */
 export interface NotificationMaintenance {
   backlog(): Promise<DeliveryBacklog>;
@@ -82,6 +111,7 @@ export {
   type EmailProviderConfig,
   type SendResult,
 } from './internal/providers.js';
+export type { DeliveryListItem, DeliveryListPage } from './internal/read-model.js';
 export type { EmailBranding, RenderedEmail } from './internal/templates.js';
 export { renderOtpEmail } from './internal/templates.js';
 export type {

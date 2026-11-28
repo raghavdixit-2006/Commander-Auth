@@ -66,6 +66,49 @@ describe('DrizzleUsageRepository (integration)', () => {
     expect(await repository.countByType(CLIENT_B, from, to)).toEqual([]);
   });
 
+  it('groups hourly buckets in UTC for one tenant only', async () => {
+    await repository.insert([
+      { clientId: CLIENT_A, type: 'otp.generated', occurredAt: new Date('2026-01-05T10:05:00Z') },
+      { clientId: CLIENT_A, type: 'otp.generated', occurredAt: new Date('2026-01-05T10:55:00Z') },
+      { clientId: CLIENT_A, type: 'otp.verified', occurredAt: new Date('2026-01-05T11:05:00Z') },
+      { clientId: CLIENT_B, type: 'otp.generated', occurredAt: new Date('2026-01-05T10:30:00Z') },
+    ]);
+
+    const rows = await repository.seriesByType(CLIENT_A, from, to, 'hour');
+
+    expect(rows).toEqual([
+      {
+        bucket: new Date('2026-01-05T10:00:00.000Z'),
+        type: 'otp.generated',
+        count: 2,
+      },
+      {
+        bucket: new Date('2026-01-05T11:00:00.000Z'),
+        type: 'otp.verified',
+        count: 1,
+      },
+    ]);
+  });
+
+  it('groups daily buckets without a bound interval parameter', async () => {
+    await repository.insert([
+      { clientId: CLIENT_A, type: 'otp.generated', occurredAt: new Date('2026-01-05T00:01:00Z') },
+      { clientId: CLIENT_A, type: 'otp.generated', occurredAt: new Date('2026-01-05T23:59:00Z') },
+      { clientId: CLIENT_A, type: 'otp.verified', occurredAt: new Date('2026-01-05T12:00:00Z') },
+    ]);
+
+    const rows = await repository.seriesByType(CLIENT_A, from, to, 'day');
+
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.bucket.getTime() === Date.parse('2026-01-05T00:00:00Z'))).toBe(
+      true,
+    );
+    expect(rows.map((row) => [row.type, row.count]).sort()).toEqual([
+      ['otp.generated', 2],
+      ['otp.verified', 1],
+    ]);
+  });
+
   it('treats an empty batch as a no-op', async () => {
     await expect(repository.insert([])).resolves.toBeUndefined();
   });

@@ -4,9 +4,11 @@ import { loadEnvFile } from 'node:process';
 import Fastify from 'fastify';
 import { createAuthModule } from './modules/auth/index.js';
 import { createClientsModule } from './modules/clients/index.js';
+import { createNotificationReadModel } from './modules/notification/index.js';
 import { createOtpModule } from './modules/otp/index.js';
 import { createUsageModule } from './modules/usage/index.js';
 import { loadConfig } from './platform/config.js';
+import { loadDashboardAssets, registerDashboard } from './platform/dashboard.js';
 import { createDatabase } from './platform/db.js';
 import { registerErrorHandlers } from './platform/errors.js';
 import { registerHealthRoutes } from './platform/health.js';
@@ -34,6 +36,8 @@ async function main(): Promise<void> {
   const redis = createRedis(config, logger);
   const clients = createClientsModule(database.db);
   const usage = createUsageModule({ db: database.db });
+  // Read-only: constructing this never starts a provider or a worker loop.
+  const notifications = createNotificationReadModel(database.db);
 
   const otp = createOtpModule({
     db: database.db,
@@ -72,6 +76,9 @@ async function main(): Promise<void> {
     trustProxy: true,
     bodyLimit: config.BODY_LIMIT_BYTES,
     requestTimeout: config.REQUEST_TIMEOUT_MS,
+    // Fastify strips unknown body fields by default, which would turn a typo
+    // in a PATCH into a silent no-op. Reject instead when a schema forbids them.
+    ajv: { customOptions: { removeAdditional: false } },
   });
 
   // Must run before routes so the generator captures their schemas.
@@ -91,6 +98,12 @@ async function main(): Promise<void> {
   clients.registerRoutes(app, { authenticate: auth.authenticate });
   otp.registerRoutes(app, { authenticate: auth.authenticate });
   usage.registerRoutes(app, { authenticate: auth.authenticate });
+  auth.registerRoutes(app, { authenticate: auth.authenticate });
+  notifications.registerRoutes(app, { authenticate: auth.authenticate });
+
+  if (config.DASHBOARD_ENABLED) {
+    registerDashboard(app, { assets: await loadDashboardAssets() });
+  }
 
   if (metrics) {
     registerMetricsRoute(app, {

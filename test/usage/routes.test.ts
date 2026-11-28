@@ -29,6 +29,7 @@ const validator = {
 
 interface Calls {
   summary?: { clientId: string; query: unknown };
+  series?: { clientId: string; query: unknown };
 }
 
 function createApi(calls: Calls): UsageService {
@@ -47,6 +48,27 @@ function createApi(calls: Calls): UsageService {
           'email.sent': 0,
           'email.failed': 0,
         },
+      };
+    },
+    async series(clientId: string, query: unknown) {
+      calls.series = { clientId, query };
+      return {
+        clientId,
+        from: '2026-01-01T00:00:00.000Z',
+        to: '2026-02-01T00:00:00.000Z',
+        interval: 'day',
+        points: [
+          {
+            bucket: '2026-01-01T00:00:00.000Z',
+            counts: {
+              'otp.generated': 0,
+              'otp.resent': 0,
+              'otp.verified': 0,
+              'email.sent': 0,
+              'email.failed': 0,
+            },
+          },
+        ],
       };
     },
   } as unknown as UsageService;
@@ -108,5 +130,42 @@ describe('usage routes', () => {
     expect(response.json()).toMatchObject({ clientId: 'client-1', total: 0 });
     expect(calls.summary?.clientId).toBe('client-1');
     expect(calls.summary?.query).toEqual({ from: '2026-01-01', to: '2026-01-31' });
+  });
+
+  it('returns the bucketed series for the caller and forwards the interval', async () => {
+    const calls: Calls = {};
+    const app = await buildApp(calls);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/v1/usage/series?from=2026-01-01&to=2026-01-02&interval=hour',
+      headers: { authorization: 'Bearer usage' },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      clientId: 'client-1',
+      interval: 'day',
+      points: [{ bucket: '2026-01-01T00:00:00.000Z' }],
+    });
+    expect(calls.series?.clientId).toBe('client-1');
+    expect(calls.series?.query).toEqual({
+      from: '2026-01-01',
+      to: '2026-01-02',
+      interval: 'hour',
+    });
+  });
+
+  it('rejects a series request without usage:read', async () => {
+    const app = await buildApp({});
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/v1/usage/series',
+      headers: { authorization: 'Bearer client' },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ code: 'INSUFFICIENT_SCOPE' });
   });
 });

@@ -107,10 +107,21 @@ describe('DrizzleApiKeysRepository (integration)', () => {
     const created = await repository.create(newKey());
     const revokedAt = new Date('2026-01-01T00:00:00.000Z');
 
-    const revoked = await repository.revoke(created.id, revokedAt);
+    const revoked = await repository.revoke(created.id, created.clientId, revokedAt);
 
     expect(revoked?.revokedAt?.toISOString()).toBe(revokedAt.toISOString());
-    expect(await repository.revoke(created.id, new Date())).toBeNull();
+    expect(await repository.revoke(created.id, created.clientId, new Date())).toBeNull();
+  });
+
+  it('scopes revocation to the owning client', async () => {
+    const created = await repository.create(newKey());
+
+    expect(
+      await repository.revoke(created.id, '00000000-0000-4000-8000-0000000000bb', new Date()),
+    ).toBeNull();
+    expect(
+      (await repository.findByPublicIdentifier(created.publicIdentifier))?.revokedAt,
+    ).toBeNull();
   });
 
   it('lists a client’s keys in creation order', async () => {

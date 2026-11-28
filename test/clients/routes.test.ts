@@ -20,6 +20,7 @@ const profile: ClientProfile = {
 
 const identities: Record<string, AuthenticatedClient> = {
   full: { clientId: profile.id, apiKeyId: 'key-1', scopes: ['client:read'] },
+  writer: { clientId: profile.id, apiKeyId: 'key-3', scopes: ['client:write'] },
   scoped: { clientId: profile.id, apiKeyId: 'key-2', scopes: ['otp:write'] },
 };
 
@@ -41,8 +42,16 @@ const validator = {
 
 const apps: FastifyInstance[] = [];
 
-async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ genReqId: () => 'req_test' });
+interface Calls {
+  update?: { clientId: string; input: unknown };
+}
+
+async function buildApp(calls: Calls = {}): Promise<FastifyInstance> {
+  // Match the production instance: unknown body fields are rejected, not stripped.
+  const app = Fastify({
+    genReqId: () => 'req_test',
+    ajv: { customOptions: { removeAdditional: false } },
+  });
 
   registerErrorHandlers(app);
   registerClientsRoutes(app, {
@@ -51,6 +60,10 @@ async function buildApp(): Promise<FastifyInstance> {
       if (clientId !== profile.id) {
         throw new AppError({ status: 404, code: 'CLIENT_NOT_FOUND', message: 'Client not found.' });
       }
+      return profile;
+    },
+    updateClient: async (clientId, input) => {
+      calls.update = { clientId, input };
       return profile;
     },
   });
@@ -97,5 +110,72 @@ describe('GET /v1/clients/me', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual(profile);
+  });
+});
+
+describe('PATCH /v1/clients/me', () => {
+  it('requires an API key', async () => {
+    const app = await buildApp();
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/v1/clients/me',
+      payload: { displayName: 'Acme' },
+    });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('requires the client:write scope', async () => {
+    const app = await buildApp();
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/v1/clients/me',
+      headers: { authorization: 'Bearer full' },
+      payload: { displayName: 'Acme' },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ code: 'INSUFFICIENT_SCOPE' });
+  });
+
+  it('forwards the patch, including explicit nulls, for the caller only', async () => {
+    const calls: Calls = {};
+    const app = await buildApp(calls);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/v1/clients/me',
+      headers: { authorization: 'Bearer writer' },
+      payload: { displayName: null, brandColor: '#135C42' },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(profile);
+    expect(calls.update).toEqual({
+      clientId: profile.id,
+      input: { displayName: null, brandColor: '#135C42' },
+    });
+  });
+
+  it.each([
+    ['an empty body', {}],
+    ['a non-HTTPS logo', { logoUrl: 'http://example.test/logo.png' }],
+    ['an invalid colour', { brandColor: 'blue' }],
+    ['an unknown field', { companyName: 'Renamed' }],
+  ])('rejects %s with 400', async (_label, payload) => {
+    const calls: Calls = {};
+    const app = await buildApp(calls);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/v1/clients/me',
+      headers: { authorization: 'Bearer writer' },
+      payload,
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(calls.update).toBeUndefined();
   });
 });

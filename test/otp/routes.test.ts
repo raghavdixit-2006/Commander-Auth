@@ -44,6 +44,7 @@ interface Calls {
   resend?: { input: unknown; context: RequestContext };
   verify?: { input: unknown; context: RequestContext };
   status?: { id: string; clientId: string };
+  list?: { clientId: string; query: unknown };
 }
 
 function createApi(calls: Calls): OtpApi {
@@ -69,6 +70,10 @@ function createApi(calls: Calls): OtpApi {
     async getStatus(id, clientId) {
       calls.status = { id, clientId };
       return view;
+    },
+    async list(clientId, query) {
+      calls.list = { clientId, query };
+      return { items: [], nextCursor: null };
     },
   };
 }
@@ -197,5 +202,36 @@ describe('OTP routes', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual(view);
     expect(calls.status).toEqual({ id: view.id, clientId: 'client-1' });
+  });
+
+  it('lists verifications through the reader scope with pagination and status', async () => {
+    const calls: Calls = {};
+    const app = await buildApp(calls);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/v1/otp/verifications?limit=2&cursor=abc&status=VERIFIED',
+      headers: auth('reader'),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ items: [], nextCursor: null });
+    expect(calls.list).toEqual({
+      clientId: 'client-1',
+      query: { limit: 2, cursor: 'abc', status: 'VERIFIED' },
+    });
+  });
+
+  it('refuses to list verifications with only otp:write', async () => {
+    const app = await buildApp({});
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/v1/otp/verifications',
+      headers: auth('writer'),
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ code: 'INSUFFICIENT_SCOPE' });
   });
 });

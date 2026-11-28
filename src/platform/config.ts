@@ -38,6 +38,12 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((value) => value === 'true'),
+    // Tenant dashboard served same-origin at /dashboard. Disable when the API
+    // is private or a separate console fronts it.
+    DASHBOARD_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
     // HMAC pepper applied to API key secrets before storage. A leaked database
     // dump alone is then useless without this value. Rotating it invalidates
     // existing keys; bump API_KEY_PEPPER_VERSION at the same time.

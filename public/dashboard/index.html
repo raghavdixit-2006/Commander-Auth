@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="light" />
+    <title>OTPaaS · Console</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23135c42'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='8' cy='8' r='1.4'/%3E%3Ccircle cx='12' cy='8' r='1.4'/%3E%3Ccircle cx='16' cy='8' r='1.4'/%3E%3Ccircle cx='8' cy='12' r='1.4'/%3E%3Ccircle cx='12' cy='12' r='1.4'/%3E%3Ccircle cx='16' cy='12' r='1.4'/%3E%3Ccircle cx='8' cy='16' r='1.4'/%3E%3Ccircle cx='12' cy='16' r='1.4'/%3E%3Ccircle cx='16' cy='16' r='1.4'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/dashboard/app.css" />
+  </head>
+  <body>
+    <div id="boot" class="boot" hidden>
+      <span class="spinner" aria-hidden="true"></span>
+      <p>Connecting to your workspace…</p>
+    </div>
+
+    <div id="auth" class="auth" hidden>
+      <aside class="auth-aside">
+        <div class="auth-aside-top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false">
+              <title>OTPaaS</title>
+              <rect width="24" height="24" rx="6" fill="currentColor" />
+              <g fill="#ffffff">
+                <circle cx="8" cy="8" r="1.4" />
+                <circle cx="12" cy="8" r="1.4" />
+                <circle cx="16" cy="8" r="1.4" />
+                <circle cx="8" cy="12" r="1.4" />
+                <circle cx="12" cy="12" r="1.4" />
+                <circle cx="16" cy="12" r="1.4" />
+                <circle cx="8" cy="16" r="1.4" />
+                <circle cx="12" cy="16" r="1.4" />
+                <circle cx="16" cy="16" r="1.4" />
+              </g>
+            </svg>
+          </span>
+          <span class="auth-wordmark">OTPaaS</span>
+        </div>
+
+        <div class="auth-pitch">
+          <p class="eyebrow eyebrow-light">Tenant console</p>
+          <h1>Every code, every delivery, in one place.</h1>
+          <p class="auth-lede">
+            Watch verification volume, follow each email attempt, and manage the keys and
+            branding behind your flow.
+          </p>
+          <ul class="auth-points">
+            <li><span class="point-dot" aria-hidden="true"></span>Live delivery health</li>
+            <li><span class="point-dot" aria-hidden="true"></span>Keys and branding together</li>
+            <li><span class="point-dot" aria-hidden="true"></span>No cookies, no tracking</li>
+          </ul>
+        </div>
+
+        <p class="auth-aside-foot">Self-hosted email OTP as a service</p>
+      </aside>
+
+      <main class="auth-main">
+        <div class="auth-card">
+          <p class="eyebrow">Sign in</p>
+          <h2>Connect your workspace</h2>
+          <p class="auth-sub">
+            Paste a tenant API key. It stays in this browser tab and is sent only to your own
+            API.
+          </p>
+
+          <form id="authForm" class="auth-form" novalidate>
+            <div class="field">
+              <label for="apiKey">API key</label>
+              <div class="secret-field">
+                <input
+                  id="apiKey"
+                  name="apiKey"
+                  class="input mono-input"
+                  type="password"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="otpaas_live_…"
+                  required
+                />
+                <button
+                  type="button"
+                  class="button small secret-toggle"
+                  id="toggleKey"
+                  aria-label="Show API key"
+                  aria-pressed="false"
+                >
+                  Show
+                </button>
+              </div>
+            </div>
+
+            <p class="field-error" id="authError" role="alert" hidden></p>
+
+            <button type="submit" class="button primary wide" id="authSubmit">Connect</button>
+          </form>
+
+          <p class="auth-note">
+            Stored in <code>sessionStorage</code>. Closing the tab signs you out.
+          </p>
+
+          <div class="auth-help">
+            <p>Need a key? Create one on the server:</p>
+            <code>pnpm create-api-key</code>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div id="shell" class="shell" hidden>
+      <aside class="sidebar">
+        <a class="brand" href="#overview" aria-label="OTPaaS console home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false">
+              <title>OTPaaS</title>
+              <rect width="24" height="24" rx="6" fill="currentColor" />
+              <g fill="#ffffff">
+                <circle cx="8" cy="8" r="1.4" />
+                <circle cx="12" cy="8" r="1.4" />
+                <circle cx="16" cy="8" r="1.4" />
+                <circle cx="8" cy="12" r="1.4" />
+                <circle cx="12" cy="12" r="1.4" />
+                <circle cx="16" cy="12" r="1.4" />
+                <circle cx="8" cy="16" r="1.4" />
+                <circle cx="12" cy="16" r="1.4" />
+                <circle cx="16" cy="16" r="1.4" />
+              </g>
+            </svg>
+          </span>
+          <span class="brand-name">OTPaaS</span>
+          <span class="brand-tag">console</span>
+        </a>
+
+        <div class="tenant-card">
+          <span class="tenant-avatar" id="tenantAvatar" aria-hidden="true">·</span>
+          <span class="tenant-copy">
+            <strong id="tenantName">Loading…</strong>
+            <span id="tenantEmail"> </span>
+          </span>
+        </div>
+
+        <nav class="nav" aria-label="Primary">
+          <p class="nav-label">Monitor</p>
+          <a class="nav-item" href="#overview" data-nav="overview">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.6" />
+              <rect x="14" y="3" width="7" height="7" rx="1.6" />
+              <rect x="3" y="14" width="7" height="7" rx="1.6" />
+              <rect x="14" y="14" width="7" height="7" rx="1.6" />
+            </svg>
+            Overview
+          </a>
+          <a class="nav-item" href="#verifications" data-nav="verifications">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m3 7 9 6 9-6" />
+            </svg>
+            Verifications
+          </a>
+          <a class="nav-item" href="#deliveries" data-nav="deliveries">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m22 2-7 20-4-9-9-4Z" />
+              <path d="M22 2 11 13" />
+            </svg>
+            Deliveries
+          </a>
+
+          <p class="nav-label">Configure</p>
+          <a class="nav-item" href="#keys" data-nav="keys">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="7.5" cy="15.5" r="4.5" />
+              <path d="m10.8 12.2 8.2-8.2" />
+              <path d="m16 4 4 4" />
+              <path d="m18 6 2 2" />
+            </svg>
+            API keys
+          </a>
+          <a class="nav-item" href="#branding" data-nav="branding">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a9 9 0 1 0 0 18h1.4a2.4 2.4 0 0 0 0-4.8H12a2.1 2.1 0 0 1 0-4.2h2.8A4.2 4.2 0 0 0 19 7.8 4.8 4.8 0 0 0 14.2 3Z" />
+              <circle cx="7.5" cy="10.5" r=".8" fill="currentColor" stroke="none" />
+              <circle cx="10.5" cy="7.5" r=".8" fill="currentColor" stroke="none" />
+              <circle cx="14.5" cy="7.5" r=".8" fill="currentColor" stroke="none" />
+            </svg>
+            Branding
+          </a>
+        </nav>
+
+        <div class="sidebar-foot">
+          <div class="connection">
+            <span class="pulse" aria-hidden="true"></span>
+            <span>API connected</span>
+          </div>
+          <div class="foot-links">
+            <a href="/docs" target="_blank" rel="noreferrer">API docs ↗</a>
+            <button type="button" class="link-button" id="signOut">Sign out</button>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div class="topbar-heading">
+            <p class="eyebrow" id="pageEyebrow">Workspace</p>
+            <h1 id="pageTitle">Overview</h1>
+          </div>
+          <div class="topbar-actions" id="pageActions"></div>
+        </header>
+
+        <div id="view" class="view" tabindex="-1"></div>
+      </main>
+    </div>
+
+    <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+
+    <dialog id="dialog" class="dialog"></dialog>
+
+    <script type="module" src="/dashboard/app.js"></script>
+  </body>
+</html>

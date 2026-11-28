@@ -1,6 +1,7 @@
-import { and, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { DeliveryBacklog } from '../../../platform/ops.js';
+import type { PageCursor } from '../../../platform/pagination.js';
 import { type DeliveryRow, emailDeliveries } from './schema.js';
 
 const TERMINAL_STATUSES = ['SENT', 'DEAD', 'SUPERSEDED'] as const;
@@ -12,6 +13,12 @@ export interface CreateDeliveryRecord {
   provider: string;
   payloadEncrypted: string;
   maxAttempts: number;
+}
+
+export interface DeliveryListQuery {
+  /** Fetch one more than the page size to learn whether a next page exists. */
+  limit: number;
+  before?: PageCursor;
 }
 
 export interface NotificationRepository {
@@ -41,6 +48,8 @@ export interface NotificationRepository {
   ): Promise<void>;
   markSuperseded(id: string, now: Date): Promise<void>;
   findById(id: string): Promise<DeliveryRow | null>;
+  /** Newest first, tenant-scoped, keyset paginated on `(created_at, id)`. */
+  listByClient(clientId: string, query: DeliveryListQuery): Promise<DeliveryRow[]>;
   /** Counts by status for the ops check; no payload or recipient is read. */
   backlog(): Promise<DeliveryBacklog>;
   /** Deletes at most `limit` terminal deliveries older than `cutoff`. */
@@ -193,6 +202,27 @@ export class DrizzleNotificationRepository implements NotificationRepository {
       .limit(1);
 
     return rows[0] ?? null;
+  }
+
+  async listByClient(clientId: string, query: DeliveryListQuery): Promise<DeliveryRow[]> {
+    const filters = [eq(emailDeliveries.clientId, clientId)];
+
+    if (query.before !== undefined) {
+      const before = query.before;
+      filters.push(
+        or(
+          lt(emailDeliveries.createdAt, before.createdAt),
+          and(eq(emailDeliveries.createdAt, before.createdAt), lt(emailDeliveries.id, before.id)),
+        ) ?? sql`false`,
+      );
+    }
+
+    return this.db
+      .select()
+      .from(emailDeliveries)
+      .where(and(...filters))
+      .orderBy(desc(emailDeliveries.createdAt), desc(emailDeliveries.id))
+      .limit(query.limit);
   }
 
   async backlog(): Promise<DeliveryBacklog> {

@@ -1,7 +1,10 @@
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { FastifyBaseLogger } from 'fastify';
 import type { AuthGuard } from '../../platform/auth-context.js';
+import type { AppInstance } from '../../platform/fastify.js';
 import { createAuthenticator } from './internal/guard.js';
 import { DrizzleApiKeysRepository } from './internal/repository.js';
+import { registerAuthRoutes } from './internal/routes.js';
 import { AuthService, type ClientStatus } from './internal/service.js';
 
 /**
@@ -29,6 +32,11 @@ export interface AuthModule {
   service: AuthService;
   /** PreHandler factory used by route modules: `authenticate('client:read')`. */
   authenticate: AuthGuard;
+  /** Key management routes for the tenant dashboard. */
+  registerRoutes<L extends FastifyBaseLogger>(
+    app: AppInstance<L>,
+    deps: { authenticate: AuthGuard },
+  ): void;
 }
 
 export function createAuthModule(options: CreateAuthModuleOptions): AuthModule {
@@ -43,7 +51,13 @@ export function createAuthModule(options: CreateAuthModuleOptions): AuthModule {
     ...(options.now !== undefined ? { now: options.now } : {}),
   });
 
-  return { service, authenticate: createAuthenticator(service) };
+  return {
+    service,
+    authenticate: createAuthenticator(service),
+    registerRoutes(app, deps) {
+      registerAuthRoutes(app, { authenticate: deps.authenticate, service });
+    },
+  };
 }
 
 export type { ApiKeyEnvironment } from './internal/keys.js';

@@ -506,3 +506,71 @@ describe('OtpService.getStatus', () => {
     });
   });
 });
+
+describe('OtpService.list', () => {
+  it('pages newest first and includes the recipient', async () => {
+    let current = NOW;
+    const { service } = build({}, () => current);
+
+    const first = await service.generate({ email: 'first@example.test' }, CONTEXT);
+    current = new Date(NOW.getTime() + 1_000);
+    const second = await service.generate({ email: 'second@example.test' }, CONTEXT);
+    current = new Date(NOW.getTime() + 2_000);
+    const third = await service.generate({ email: 'third@example.test' }, CONTEXT);
+
+    const page = await service.list(CLIENT_ID, { limit: '2' });
+
+    expect(page.items.map((item) => item.id)).toEqual([third.id, second.id]);
+    expect(page.items[0]?.email).toBe('third@example.test');
+    expect(page.nextCursor).not.toBeNull();
+
+    const next = await service.list(CLIENT_ID, { limit: '2', cursor: page.nextCursor ?? '' });
+
+    expect(next.items.map((item) => item.id)).toEqual([first.id]);
+    expect(next.nextCursor).toBeNull();
+  });
+
+  it('filters by the stored verification status', async () => {
+    let current = NOW;
+    const { service, repository } = build({}, () => current);
+
+    await service.generate({ email: 'pending@example.test' }, CONTEXT);
+    current = new Date(NOW.getTime() + 1_000);
+    const verified = await service.generate({ email: 'verified@example.test' }, CONTEXT);
+
+    const row = repository.verifications.get(verified.id);
+    if (row) {
+      row.status = 'VERIFIED';
+    }
+
+    const page = await service.list(CLIENT_ID, { status: 'VERIFIED' });
+
+    expect(page.items.map((item) => item.id)).toEqual([verified.id]);
+    expect(page.items[0]?.status).toBe('VERIFIED');
+  });
+
+  it('never returns another tenant’s verifications', async () => {
+    const { service } = build();
+
+    await service.generate({ email: 'user@example.test' }, CONTEXT);
+
+    const page = await service.list(OTHER_CLIENT_ID, {});
+
+    expect(page.items).toEqual([]);
+    expect(page.nextCursor).toBeNull();
+  });
+
+  it.each([
+    ['a malformed cursor', { cursor: 'not-a-cursor' }],
+    ['an unknown status', { status: 'BOGUS' }],
+    ['a zero limit', { limit: '0' }],
+    ['a limit above the maximum', { limit: '101' }],
+  ])('rejects %s with 400', async (_label, query) => {
+    const { service } = build();
+
+    await expect(service.list(CLIENT_ID, query)).rejects.toMatchObject({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+    });
+  });
+});

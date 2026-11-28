@@ -11,6 +11,7 @@ import {
 } from '../../src/modules/notification/internal/repository.js';
 
 const CLIENT_ID = '00000000-0000-4000-8000-000000000001';
+const OTHER_CLIENT_ID = '00000000-0000-4000-8000-000000000002';
 const VERIFICATION_ID = '00000000-0000-4000-8000-0000000000aa';
 
 describe('DrizzleNotificationRepository (integration)', () => {
@@ -182,6 +183,40 @@ describe('DrizzleNotificationRepository (integration)', () => {
     expect(backlog.dead).toBe(1);
     expect(backlog.oldestPendingAt).not.toBeNull();
     expect(waiting.id).toBeDefined();
+  });
+
+  it('lists a tenant’s deliveries newest first with keyset pagination', async () => {
+    const now = new Date();
+    const oldest = await repository.upsertFromOutbox(record(), now);
+    const middle = await repository.upsertFromOutbox(record(), now);
+    const newest = await repository.upsertFromOutbox(record(), now);
+    const other = await repository.upsertFromOutbox(record({ clientId: OTHER_CLIENT_ID }), now);
+
+    await pool.query(
+      `update notification.email_deliveries
+         set created_at = case id
+           when $1 then '2026-01-01T00:00:00Z'::timestamptz
+           when $2 then '2026-01-02T00:00:00Z'::timestamptz
+           when $3 then '2026-01-03T00:00:00Z'::timestamptz
+           else '2026-01-04T00:00:00Z'::timestamptz
+         end
+       where id = any($4)`,
+      [oldest.id, middle.id, newest.id, [oldest.id, middle.id, newest.id, other.id]],
+    );
+
+    const firstPage = await repository.listByClient(CLIENT_ID, { limit: 2 });
+
+    expect(firstPage.map((row) => row.id)).toEqual([newest.id, middle.id]);
+
+    const secondPage = await repository.listByClient(CLIENT_ID, {
+      limit: 2,
+      before: { createdAt: new Date('2026-01-02T00:00:00.000Z'), id: middle.id },
+    });
+
+    expect(secondPage.map((row) => row.id)).toEqual([oldest.id]);
+    expect(
+      (await repository.listByClient(OTHER_CLIENT_ID, { limit: 10 })).map((row) => row.id),
+    ).toEqual([other.id]);
   });
 
   it('purges terminal deliveries older than the cutoff but keeps pending ones', async () => {

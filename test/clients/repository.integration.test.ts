@@ -99,4 +99,36 @@ describe('DrizzleClientsRepository (integration)', () => {
       repository.create({ ...newClient('color'), brandColor: 'blue' }),
     ).rejects.toThrow();
   });
+
+  it('updates branding fields and clears them with null', async () => {
+    const created = await repository.create(newClient('update'));
+
+    const updated = await repository.updateProfile(created.id, {
+      displayName: 'Acme Mail',
+      logoUrl: 'https://cdn.example.test/logo.png',
+      brandColor: '#135C42',
+    });
+
+    expect(updated).toMatchObject({
+      displayName: 'Acme Mail',
+      logoUrl: 'https://cdn.example.test/logo.png',
+      brandColor: '#135C42',
+    });
+
+    const cleared = await repository.updateProfile(created.id, {
+      displayName: null,
+      logoUrl: null,
+      brandColor: null,
+    });
+
+    expect(cleared).toMatchObject({ displayName: null, logoUrl: null, brandColor: null });
+  });
+
+  it('returns null when updating an unknown client', async () => {
+    expect(
+      await repository.updateProfile('00000000-0000-4000-8000-0000000000ff', {
+        displayName: 'Nobody',
+      }),
+    ).toBeNull();
+  });
 });

@@ -94,6 +94,12 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...validEnv, LOG_PRETTY: 'false' }).LOG_PRETTY).toBe(false);
   });
 
+  it('defaults the dashboard on and parses its switch', () => {
+    expect(loadConfig(validEnv).DASHBOARD_ENABLED).toBe(true);
+    expect(loadConfig({ ...validEnv, DASHBOARD_ENABLED: 'false' }).DASHBOARD_ENABLED).toBe(false);
+    expect(() => loadConfig({ ...validEnv, DASHBOARD_ENABLED: 'yes' })).toThrow(ConfigError);
+  });
+
   it('requires a Resend API key when Resend is selected', () => {
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend' })).toThrow(ConfigError);
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend', RESEND_API_KEY: '' })).toThrow(

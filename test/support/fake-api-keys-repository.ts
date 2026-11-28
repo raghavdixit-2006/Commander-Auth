@@ -52,10 +52,10 @@ export class FakeApiKeysRepository implements ApiKeysRepository {
     row.lastUsedAt = FIXED_NOW;
   }
 
-  async revoke(id: string, revokedAt: Date): Promise<ApiKeyRow | null> {
+  async revoke(id: string, clientId: string, revokedAt: Date): Promise<ApiKeyRow | null> {
     const row = this.rows.get(id);
 
-    if (!row || row.revokedAt !== null) {
+    if (!row || row.clientId !== clientId || row.revokedAt !== null) {
       return null;
     }
 

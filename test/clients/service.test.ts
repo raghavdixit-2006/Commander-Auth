@@ -3,6 +3,7 @@ import {
   type ClientsRepository,
   DuplicateClientError,
   type NewClientRecord,
+  type UpdateClientProfileRecord,
 } from '../../src/modules/clients/internal/repository.js';
 import type { Client } from '../../src/modules/clients/internal/schema.js';
 import { ClientsService } from '../../src/modules/clients/internal/service.js';
@@ -52,6 +53,27 @@ class FakeClientsRepository implements ClientsRepository {
 
   async list(): Promise<Client[]> {
     return [...this.rows.values()];
+  }
+
+  async updateProfile(id: string, input: UpdateClientProfileRecord): Promise<Client | null> {
+    const row = this.rows.get(id);
+
+    if (!row) {
+      return null;
+    }
+
+    if (input.displayName !== undefined) {
+      row.displayName = input.displayName;
+    }
+    if (input.logoUrl !== undefined) {
+      row.logoUrl = input.logoUrl;
+    }
+    if (input.brandColor !== undefined) {
+      row.brandColor = input.brandColor;
+    }
+
+    row.updatedAt = new Date('2026-01-02T00:00:00.000Z');
+    return row;
   }
 }
 

@@ -35,9 +35,14 @@ export function createClientsModule(db: NodePgDatabase): ClientsModule {
       registerClientsRoutes(app, {
         authenticate: deps.authenticate,
         getClient: (clientId) => service.getClient(clientId),
+        updateClient: (clientId, input) => service.updateProfile(clientId, input),
       });
     },
   };
 }
 
-export type { ClientProfile, CreateClientInput } from './internal/schema.js';
+export type {
+  ClientProfile,
+  CreateClientInput,
+  UpdateClientProfileInput,
+} from './internal/schema.js';

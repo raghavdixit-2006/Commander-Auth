@@ -139,6 +139,7 @@ Keep them in a secret manager. Rotating them has consequences — see
 | `BODY_LIMIT_BYTES`   | `65536`     | Maximum JSON request body                                         |
 | `REQUEST_TIMEOUT_MS` | `30000`     | Maximum time to receive a full request; `0` disables              |
 | `OPENAPI_ENABLED`    | `true`      | `/docs/json` and `/docs`; set `false` for a private API           |
+| `DASHBOARD_ENABLED`  | `true`      | Tenant console at `/dashboard`; set `false` for a private API     |
 
 ### OTP engine
 
@@ -226,6 +227,25 @@ EMAIL_FROM_NAME=Your Product
 A 403 from Resend usually means the domain is not verified or the `from`
 address is not on the verified domain. Inspect `last_error` on the delivery
 row.
+
+## Tenant dashboard
+
+The API serves a tenant console at `/dashboard`. It is three static files
+(HTML, CSS, JS) in `public/dashboard/`, loaded into memory at startup. There is
+no build step and the page makes no external requests. Set
+`DASHBOARD_ENABLED=false` to remove the routes.
+
+The console keeps the API key in `sessionStorage` and calls the same-origin
+`/v1` endpoints. It does not ship with a key of its own. For the full feature
+set the key needs `client:read`, `client:write`, `usage:read`, `otp:read`, and
+`keys:manage`; a narrower key can sign in but the pages it cannot read show an
+error.
+
+A strict Content-Security-Policy blocks inline scripts, frames, and third-party
+origins. The key still travels in a request header, so serve the dashboard over
+HTTPS like the API. The image copies `public/` into the runtime stage, so the
+console ships with the API artifact; no extra container or static host is
+needed.
 
 ## Database migrations
 
@@ -430,6 +450,7 @@ active in Neon; deleting a file does not invalidate a credential.
 - [ ] PostgreSQL and Redis are private, not publicly reachable.
 - [ ] Secrets come from a secret manager, not an image or repository.
 - [ ] `OPENAPI_ENABLED=false` if documentation should not be public.
+- [ ] `DASHBOARD_ENABLED=false` if the tenant console should not be public.
 - [ ] `/metrics` restricted to the monitoring network or protected by `METRICS_TOKEN`.
 - [ ] Database backups enabled and restore tested.
 - [ ] Log retention and PII policy agreed (logs redact common PII fields but not every custom `metadata` value).

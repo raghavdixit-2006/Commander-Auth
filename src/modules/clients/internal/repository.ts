@@ -22,11 +22,18 @@ export interface NewClientRecord {
   brandColor?: string;
 }
 
+export interface UpdateClientProfileRecord {
+  displayName?: string | null;
+  logoUrl?: string | null;
+  brandColor?: string | null;
+}
+
 export interface ClientsRepository {
   create(input: NewClientRecord): Promise<Client>;
   findById(id: string): Promise<Client | null>;
   findByEmailNormalized(emailNormalized: string): Promise<Client | null>;
   list(): Promise<Client[]>;
+  updateProfile(id: string, input: UpdateClientProfileRecord): Promise<Client | null>;
 }
 
 /**
@@ -92,5 +99,15 @@ export class DrizzleClientsRepository implements ClientsRepository {
 
   async list(): Promise<Client[]> {
     return this.db.select().from(clients).orderBy(clients.createdAt);
+  }
+
+  async updateProfile(id: string, input: UpdateClientProfileRecord): Promise<Client | null> {
+    const rows = await this.db
+      .update(clients)
+      .set({ ...input, updatedAt: new Date() })
+      .where(eq(clients.id, id))
+      .returning();
+
+    return rows[0] ?? null;
   }
 }

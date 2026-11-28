@@ -1,6 +1,7 @@
-import { and, eq, gt, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { OutboxBacklog } from '../../../platform/ops.js';
+import type { PageCursor } from '../../../platform/pagination.js';
 import {
   idempotencyKeys,
   type OutboxRow,
@@ -52,10 +53,19 @@ export interface RotateForResendRecord {
   outboxPayloadEncrypted: string;
 }
 
+export interface VerificationListQuery {
+  /** Fetch one more than the page size to learn whether a next page exists. */
+  limit: number;
+  before?: PageCursor;
+  status?: VerificationStatus;
+}
+
 export interface OtpRepository {
   /** Verification and outbox row commit together or not at all. */
   createWithOutbox(input: CreateVerificationRecord): Promise<VerificationRow>;
   findById(id: string, clientId: string): Promise<VerificationRow | null>;
+  /** Newest first, tenant-scoped, keyset paginated on `(created_at, id)`. */
+  listByClient(clientId: string, query: VerificationListQuery): Promise<VerificationRow[]>;
   recordAttempt(id: string, clientId: string, attempts: number, now: Date): Promise<void>;
   markVerified(
     id: string,
@@ -192,6 +202,31 @@ export class DrizzleOtpRepository implements OtpRepository {
       .limit(1);
 
     return rows[0] ?? null;
+  }
+
+  async listByClient(clientId: string, query: VerificationListQuery): Promise<VerificationRow[]> {
+    const filters = [eq(verifications.clientId, clientId)];
+
+    if (query.status !== undefined) {
+      filters.push(eq(verifications.status, query.status));
+    }
+
+    if (query.before !== undefined) {
+      const before = query.before;
+      filters.push(
+        or(
+          lt(verifications.createdAt, before.createdAt),
+          and(eq(verifications.createdAt, before.createdAt), lt(verifications.id, before.id)),
+        ) ?? sql`false`,
+      );
+    }
+
+    return this.db
+      .select()
+      .from(verifications)
+      .where(and(...filters))
+      .orderBy(desc(verifications.createdAt), desc(verifications.id))
+      .limit(query.limit);
   }
 
   async recordAttempt(id: string, clientId: string, attempts: number, now: Date): Promise<void> {

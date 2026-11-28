@@ -6,6 +6,7 @@ import type {
   OtpRepository,
   ResendOutcome,
   RotateForResendRecord,
+  VerificationListQuery,
 } from '../../src/modules/otp/internal/repository.js';
 import type { OutboxRow, VerificationRow } from '../../src/modules/otp/internal/schema.js';
 import type {
@@ -171,6 +172,27 @@ export class FakeOtpRepository implements OtpRepository {
   async findById(id: string, clientId: string): Promise<VerificationRow | null> {
     const row = this.verifications.get(id);
     return row && row.clientId === clientId ? row : null;
+  }
+
+  async listByClient(clientId: string, query: VerificationListQuery): Promise<VerificationRow[]> {
+    return [...this.verifications.values()]
+      .filter((row) => row.clientId === clientId)
+      .filter((row) => query.status === undefined || row.status === query.status)
+      .filter((row) => {
+        if (query.before === undefined) {
+          return true;
+        }
+
+        const before = query.before;
+
+        if (row.createdAt.getTime() !== before.createdAt.getTime()) {
+          return row.createdAt.getTime() < before.createdAt.getTime();
+        }
+
+        return row.id < before.id;
+      })
+      .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+      .slice(0, query.limit);
   }
 
   async recordAttempt(id: string, clientId: string, attempts: number, now: Date): Promise<void> {

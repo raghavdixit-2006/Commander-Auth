@@ -72,3 +72,27 @@ export const createClientInputSchema = z.object({
 });
 
 export type CreateClientInput = z.infer<typeof createClientInputSchema>;
+
+/**
+ * Branding update for the authenticated tenant. `null` clears a field, while
+ * an omitted key leaves it unchanged.
+ */
+export const updateClientProfileInputSchema = z
+  .object({
+    displayName: z.string().trim().min(1).max(100).nullable().optional(),
+    logoUrl: z
+      .url()
+      .refine((value) => value.startsWith('https://'), 'Logo URL must use HTTPS')
+      .nullable()
+      .optional(),
+    brandColor: z
+      .string()
+      .regex(/^#[0-9A-Fa-f]{6}$/, 'Brand color must be a hex value like #1A2B3C')
+      .nullable()
+      .optional(),
+  })
+  .refine((input) => Object.values(input).some((value) => value !== undefined), {
+    message: 'At least one field must be provided.',
+  });
+
+export type UpdateClientProfileInput = z.infer<typeof updateClientProfileInputSchema>;

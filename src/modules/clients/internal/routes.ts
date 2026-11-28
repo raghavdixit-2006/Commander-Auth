@@ -7,6 +7,7 @@ import type { ClientProfile } from './schema.js';
 export interface ClientsRouteDependencies {
   authenticate: AuthGuard;
   getClient: (clientId: string) => Promise<ClientProfile>;
+  updateClient: (clientId: string, input: unknown) => Promise<ClientProfile>;
 }
 
 const clientProfileResponse: Record<string, unknown> = {
@@ -35,6 +36,31 @@ const clientProfileResponse: Record<string, unknown> = {
   },
 };
 
+const updateClientBody: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  minProperties: 1,
+  properties: {
+    displayName: {
+      type: ['string', 'null'],
+      minLength: 1,
+      maxLength: 100,
+      description: 'Sender name used in the OTP email. Null clears it.',
+    },
+    logoUrl: {
+      type: ['string', 'null'],
+      format: 'uri',
+      pattern: '^https://',
+      description: 'HTTPS logo shown in the OTP email. Null clears it.',
+    },
+    brandColor: {
+      type: ['string', 'null'],
+      pattern: '^#[0-9A-Fa-f]{6}$',
+      description: 'Hex accent used in the OTP email. Null clears it.',
+    },
+  },
+};
+
 export function registerClientsRoutes<L extends FastifyBaseLogger>(
   app: AppInstance<L>,
   deps: ClientsRouteDependencies,
@@ -57,6 +83,29 @@ export function registerClientsRoutes<L extends FastifyBaseLogger>(
     async (request) => {
       const client = requireClient(request);
       return deps.getClient(client.clientId);
+    },
+  );
+
+  app.patch(
+    '/v1/clients/me',
+    {
+      preHandler: deps.authenticate('client:write'),
+      schema: {
+        tags: ['Clients'],
+        summary: 'Update tenant branding',
+        description:
+          'Updates the display name, logo, and accent colour used in OTP emails. Omitted fields are unchanged; null clears a field.',
+        security: BEARER_SECURITY,
+        body: updateClientBody,
+        response: {
+          200: clientProfileResponse,
+          ...errorResponses(),
+        },
+      },
+    },
+    async (request) => {
+      const client = requireClient(request);
+      return deps.updateClient(client.clientId, request.body);
     },
   );
 }

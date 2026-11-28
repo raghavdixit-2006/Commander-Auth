@@ -144,6 +144,6 @@ The likely next seams, in order:
 
 1. Extract notification into its own deployable if email volume or provider
    fan-out demands it. Its input is already a leased outbox contract.
-2. Add a dashboard/self-service API for tenant management (post-V1).
-3. Idempotency keys on `generate`/`resend` are implemented in
-   `otp.idempotency_keys`; extend the same pattern to future write endpoints.
+2. Move the tenant console to its own frontend if it outgrows the static
+   `/dashboard` files; it already talks only to the public `/v1` API.
+3. Extend the `otp.idempotency_keys` pattern to future write endpoints.

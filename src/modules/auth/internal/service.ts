@@ -215,9 +215,9 @@ export class AuthService {
     return rows.map(toSummary);
   }
 
-  /** Returns `null` when the key is unknown or already revoked. */
-  async revokeApiKey(id: string): Promise<ApiKeySummary | null> {
-    const row = await this.repository.revoke(id, this.now());
+  /** Returns `null` when the key is unknown, owned by another tenant, or already revoked. */
+  async revokeApiKey(id: string, clientId: string): Promise<ApiKeySummary | null> {
+    const row = await this.repository.revoke(id, clientId, this.now());
     return row ? toSummary(row) : null;
   }
 

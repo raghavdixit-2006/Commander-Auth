@@ -2,6 +2,15 @@ import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { normalizeEmail } from '../../../platform/email.js';
 import { AppError } from '../../../platform/errors.js';
+import {
+  DEFAULT_PAGE_SIZE,
+  decodeCursor,
+  encodeCursor,
+  invalidCursor,
+  invalidQuery,
+  MAX_PAGE_SIZE,
+  type PageCursor,
+} from '../../../platform/pagination.js';
 import type { UsageEventType, UsageRecorder } from '../../../platform/usage.js';
 import { generateOtpCode, hashOtpCode } from './code.js';
 import { decryptPayload, encryptPayload } from './crypto.js';
@@ -12,6 +21,8 @@ import {
   type OtpDeliveryPayload,
   type ResendOtpInput,
   resendOtpInputSchema,
+  VERIFICATION_STATUSES,
+  type VerificationListItem,
   type VerificationRow,
   type VerificationView,
   type VerifyOtpInput,
@@ -48,6 +59,17 @@ export interface RequestContext {
   ip?: string;
   /** Optional `Idempotency-Key` header; replays generate/resend safely. */
   idempotencyKey?: string;
+}
+
+export const verificationListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
+  cursor: z.string().min(1).optional(),
+  status: z.enum(VERIFICATION_STATUSES).optional(),
+});
+
+export interface VerificationListPage {
+  items: VerificationListItem[];
+  nextCursor: string | null;
 }
 
 export interface VerifyView extends VerificationView {
@@ -477,6 +499,45 @@ export class OtpService {
     }
 
     return toView(row, this.now());
+  }
+
+  async list(clientId: string, query: unknown): Promise<VerificationListPage> {
+    const parsed = verificationListQuerySchema.safeParse(query);
+
+    if (!parsed.success) {
+      throw invalidQuery(parsed.error);
+    }
+
+    let before: PageCursor | undefined;
+
+    if (parsed.data.cursor !== undefined) {
+      const decoded = decodeCursor(parsed.data.cursor);
+
+      if (!decoded) {
+        throw invalidCursor();
+      }
+
+      before = decoded;
+    }
+
+    // One extra row tells us whether another page exists without a count query.
+    const rows = await this.repository.listByClient(clientId, {
+      limit: parsed.data.limit + 1,
+      ...(before !== undefined ? { before } : {}),
+      ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
+    });
+
+    const page = rows.slice(0, parsed.data.limit);
+    const now = this.now();
+    const last = page.at(-1);
+
+    return {
+      items: page.map((row) => ({ ...toView(row, now), email: row.email })),
+      nextCursor:
+        rows.length > parsed.data.limit && last
+          ? encodeCursor({ createdAt: last.createdAt, id: last.id })
+          : null,
+    };
   }
 
   /**

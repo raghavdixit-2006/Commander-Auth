@@ -97,7 +97,9 @@ async function registerOpenApiPlugins<L extends FastifyBaseLogger>(
         { name: 'Health', description: 'Liveness and readiness probes.' },
         { name: 'Clients', description: 'Tenant profile and branding.' },
         { name: 'OTP', description: 'Generate, resend, verify, and inspect challenges.' },
+        { name: 'Deliveries', description: 'Email delivery attempts.' },
         { name: 'Usage', description: 'Tenant-scoped event counts.' },
+        { name: 'API keys', description: 'Issue, list, and revoke tenant API keys.' },
       ],
       components: {
         securitySchemes: {

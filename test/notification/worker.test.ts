@@ -7,6 +7,7 @@ import type {
 } from '../../src/modules/notification/internal/providers.js';
 import type {
   CreateDeliveryRecord,
+  DeliveryListQuery,
   NotificationRepository,
 } from '../../src/modules/notification/internal/repository.js';
 import type { DeliveryRow } from '../../src/modules/notification/internal/schema.js';
@@ -152,6 +153,26 @@ class FakeRepository implements NotificationRepository {
 
   async findById(id: string): Promise<DeliveryRow | null> {
     return this.rows.get(id) ?? null;
+  }
+
+  async listByClient(clientId: string, query: DeliveryListQuery): Promise<DeliveryRow[]> {
+    return [...this.rows.values()]
+      .filter((row) => row.clientId === clientId)
+      .filter((row) => {
+        if (query.before === undefined) {
+          return true;
+        }
+
+        const before = query.before;
+
+        if (row.createdAt.getTime() !== before.createdAt.getTime()) {
+          return row.createdAt.getTime() < before.createdAt.getTime();
+        }
+
+        return row.id < before.id;
+      })
+      .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+      .slice(0, query.limit);
   }
 
   async backlog() {

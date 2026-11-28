@@ -173,5 +173,13 @@ export interface VerificationView {
   createdAt: string;
 }
 
+/**
+ * List projection for the tenant dashboard. Includes the recipient address,
+ * which the single-verification view deliberately omits.
+ */
+export interface VerificationListItem extends VerificationView {
+  email: string;
+}
+
 /** Decrypted outbox payload. Consumed by the notification worker. */
 export type OtpDeliveryPayload = DeliveryPayload;

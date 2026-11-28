@@ -1,3 +1,4 @@
+import type { ZodError } from 'zod';
 import { normalizeEmail } from '../../../platform/email.js';
 import { AppError } from '../../../platform/errors.js';
 import { type ClientsRepository, DuplicateClientError } from './repository.js';
@@ -6,6 +7,7 @@ import {
   type ClientProfile,
   type CreateClientInput,
   createClientInputSchema,
+  updateClientProfileInputSchema,
 } from './schema.js';
 
 export function toClientProfile(client: Client): ClientProfile {
@@ -30,6 +32,18 @@ function alreadyExists(): AppError {
   });
 }
 
+function validationError(error: ZodError): AppError {
+  return new AppError({
+    status: 400,
+    code: 'VALIDATION_ERROR',
+    message: 'Invalid client input.',
+    errors: error.issues.map((issue) => ({
+      path: issue.path.join('.') || '(body)',
+      message: issue.message,
+    })),
+  });
+}
+
 export class ClientsService {
   constructor(private readonly repository: ClientsRepository) {}
 
@@ -37,15 +51,7 @@ export class ClientsService {
     const parsed = createClientInputSchema.safeParse(input);
 
     if (!parsed.success) {
-      throw new AppError({
-        status: 400,
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid client input.',
-        errors: parsed.error.issues.map((issue) => ({
-          path: issue.path.join('.') || '(body)',
-          message: issue.message,
-        })),
-      });
+      throw validationError(parsed.error);
     }
 
     const emailNormalized = normalizeEmail(parsed.data.email);
@@ -98,6 +104,26 @@ export class ClientsService {
   async findClientByEmail(email: string): Promise<ClientProfile | null> {
     const client = await this.repository.findByEmailNormalized(normalizeEmail(email));
     return client ? toClientProfile(client) : null;
+  }
+
+  async updateProfile(clientId: string, input: unknown): Promise<ClientProfile> {
+    const parsed = updateClientProfileInputSchema.safeParse(input);
+
+    if (!parsed.success) {
+      throw validationError(parsed.error);
+    }
+
+    const client = await this.repository.updateProfile(clientId, parsed.data);
+
+    if (!client) {
+      throw new AppError({
+        status: 404,
+        code: 'CLIENT_NOT_FOUND',
+        message: 'Client not found.',
+      });
+    }
+
+    return toClientProfile(client);
   }
 
   async listClients(): Promise<ClientProfile[]> {

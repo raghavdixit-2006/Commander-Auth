@@ -71,6 +71,7 @@ pnpm worker     # delivery worker in a second terminal
 | Service        | Address                              |
 | -------------- | ------------------------------------ |
 | API            | http://localhost:8080                |
+| Tenant console | http://localhost:8080/dashboard/     |
 | API docs       | http://localhost:8080/docs           |
 | API metrics    | http://localhost:8080/metrics        |
 | Worker metrics | http://localhost:9464/metrics        |
@@ -95,6 +96,27 @@ pnpm demo
 Open http://localhost:3000. The API and worker must already be running.
 `OTPAAS_API_URL` defaults to `http://127.0.0.1:8080` and `DEMO_PORT` to `3000`.
 See [demo/README.md](demo/README.md) for details.
+
+## Tenant dashboard
+
+The API serves a tenant console at http://localhost:8080/dashboard/. Sign in
+with an API key that has `client:read`, `client:write`, `usage:read`,
+`otp:read`, and `keys:manage`. The key is kept in `sessionStorage` and never
+leaves the browser except as the `Authorization` header on same-origin calls.
+
+The console has five pages:
+
+| Page          | What it shows                                                          |
+| ------------- | ---------------------------------------------------------------------- |
+| Overview      | Volume, verification rate, email failures, and a 7/30/90-day chart     |
+| Verifications | Recent OTP challenges, filterable by status, with keyset pagination    |
+| Deliveries    | Provider attempts per verification, with status and last error         |
+| API keys      | List, create, and revoke keys; new keys default to the caller's scopes |
+| Branding      | Display name, HTTPS logo URL, and brand colour with a live preview     |
+
+It is plain HTML, CSS, and JS in `public/dashboard/`, loaded into memory at
+startup. No build step, no external fonts or scripts. Set
+`DASHBOARD_ENABLED=false` to remove the routes.
 
 ## Commands
 
@@ -227,8 +249,9 @@ carries `x-content-type-options`, `x-frame-options`, `referrer-policy`, and
 
 ## Authentication
 
-Every non-health endpoint requires an API key. Admin-provisioned keys are
-created with a script; there is no self-service key endpoint in V1.
+Every non-health endpoint requires an API key. Bootstrap the first key with a
+script; a key holding `keys:manage` can then list, create, and revoke keys over
+the API.
 
 ```powershell
 pnpm seed
@@ -247,9 +270,18 @@ unknown, revoked, expired, and mismatched keys are indistinguishable. A
 suspended tenant gets `403 CLIENT_SUSPENDED`; a key missing the required scope
 gets `403 INSUFFICIENT_SCOPE`.
 
-| Endpoint             | Auth          | Purpose                          |
-| -------------------- | ------------- | -------------------------------- |
-| `GET /v1/clients/me` | `client:read` | Profile of the authenticated key |
+| Endpoint                  | Scope          | Purpose                                         |
+| ------------------------- | -------------- | ----------------------------------------------- |
+| `GET /v1/clients/me`      | `client:read`  | Profile of the authenticated tenant             |
+| `PATCH /v1/clients/me`    | `client:write` | Update display name, logo URL, and brand colour |
+| `GET /v1/api-keys`        | `keys:manage`  | List tenant keys and the caller's scopes        |
+| `POST /v1/api-keys`       | `keys:manage`  | Create a key; scopes must be a subset of yours  |
+| `DELETE /v1/api-keys/:id` | `keys:manage`  | Revoke a tenant key                             |
+
+`PATCH /v1/clients/me` changes only the fields you send; `null` clears a field.
+`POST /v1/api-keys` returns the full secret once. Without an explicit `scopes`
+list, a new key inherits the caller's scopes, so it can never grant more than
+the caller holds.
 
 ## OTP engine
 
@@ -258,7 +290,11 @@ gets `403 INSUFFICIENT_SCOPE`.
 | `POST /v1/otp/generate`         | `otp:write` | Create a verification and queue an email |
 | `POST /v1/otp/resend`           | `otp:write` | Rotate the code for a verification       |
 | `POST /v1/otp/verify`           | `otp:write` | Check a code                             |
+| `GET /v1/otp/verifications`     | `otp:read`  | List recent verifications, newest first  |
 | `GET /v1/otp/verifications/:id` | `otp:read`  | Current state of a verification          |
+
+The list endpoint takes `limit` (default 20, max 100), an opaque `cursor` from
+`nextCursor`, and an optional `status` filter.
 
 ```jsonc
 // POST /v1/otp/generate
@@ -330,6 +366,13 @@ If a code is verified or rotated while its delivery is queued or in flight,
 the delivery is marked `SUPERSEDED` and never sent. The email contains the
 code, the expiry time, and the tenant's display name, logo, and brand color.
 
+| Endpoint                           | Scope      | Purpose                               |
+| ---------------------------------- | ---------- | ------------------------------------- |
+| `GET /v1/notifications/deliveries` | `otp:read` | List delivery attempts for the tenant |
+
+The list uses the same `limit`/`cursor` pagination as verifications and returns
+no recipient, payload, or outbox id.
+
 | Provider | When                     | Configuration                                       |
 | -------- | ------------------------ | --------------------------------------------------- |
 | Mailpit  | `EMAIL_PROVIDER=mailpit` | `MAILPIT_API_URL` (default `http://127.0.0.1:8025`) |
@@ -345,9 +388,15 @@ Every generate, resend, verify, and delivered/failed email appends an event to
 request or delivery still succeeds. Events are denormalised and never joined
 back to other modules' tables.
 
-| Endpoint                | Scope        | Purpose                                   |
-| ----------------------- | ------------ | ----------------------------------------- |
-| `GET /v1/usage/summary` | `usage:read` | Event counts for the authenticated tenant |
+| Endpoint                | Scope        | Purpose                                          |
+| ----------------------- | ------------ | ------------------------------------------------ |
+| `GET /v1/usage/summary` | `usage:read` | Event counts for the authenticated tenant        |
+| `GET /v1/usage/series`  | `usage:read` | Hourly or daily buckets, with empty hours zeroed |
+
+`GET /v1/usage/series` takes the same `from`/`to` window plus
+`interval=hour|day` (default `day`). Buckets are UTC and every event type is
+present in each point. An hourly window is capped at seven days; a window
+longer than a year is rejected.
 
 ```jsonc
 // GET /v1/usage/summary?from=2026-01-01&to=2026-01-31
@@ -380,6 +429,7 @@ back to other modules' tables.
 - [x] Phase 9 — ops: retention jobs, worker heartbeat, heartbeat/backlog check
 - [x] Phase 10 — idempotency: replay-safe generate/resend via `Idempotency-Key`
 - [x] Phase 11 — metrics: Prometheus endpoints for API requests and worker delivery
+- [x] Phase 12 — dashboard: tenant console, usage series, verification/delivery lists, key and branding management
 
-Post-V1: tenant self-service dashboard, per-client email templates, load
-testing, and publishing the OpenAPI document as a build artifact.
+Post-V1: per-client email templates, load testing, and publishing the OpenAPI
+document as a build artifact.

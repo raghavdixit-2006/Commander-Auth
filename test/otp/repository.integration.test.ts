@@ -206,6 +206,55 @@ describe('DrizzleOtpRepository (integration)', () => {
     expect(await repository.findById('00000000-0000-4000-8000-0000000000ff', CLIENT_ID)).toBeNull();
   });
 
+  it('lists newest first with a status filter, keyset pagination, and tenant scope', async () => {
+    const oldest = await repository.createWithOutbox(
+      newVerification({ email: 'oldest@example.test', emailNormalized: 'oldest@example.test' }),
+    );
+    const middle = await repository.createWithOutbox(
+      newVerification({ email: 'middle@example.test', emailNormalized: 'middle@example.test' }),
+    );
+    const newest = await repository.createWithOutbox(
+      newVerification({ email: 'newest@example.test', emailNormalized: 'newest@example.test' }),
+    );
+    const other = await repository.createWithOutbox(
+      newVerification({ clientId: OTHER_CLIENT_ID, email: 'other@example.test' }),
+    );
+
+    // Insert order and now() are not deterministic at millisecond precision.
+    await pool.query(
+      `update otp.verifications
+         set created_at = case id
+           when $1 then '2026-01-01T00:00:00Z'::timestamptz
+           when $2 then '2026-01-02T00:00:00Z'::timestamptz
+           when $3 then '2026-01-03T00:00:00Z'::timestamptz
+           else '2026-01-04T00:00:00Z'::timestamptz
+         end
+       where id = any($4)`,
+      [oldest.id, middle.id, newest.id, [oldest.id, middle.id, newest.id, other.id]],
+    );
+
+    const firstPage = await repository.listByClient(CLIENT_ID, { limit: 2 });
+
+    expect(firstPage.map((row) => row.id)).toEqual([newest.id, middle.id]);
+    expect(firstPage[0]?.email).toBe('newest@example.test');
+
+    const secondPage = await repository.listByClient(CLIENT_ID, {
+      limit: 2,
+      before: { createdAt: new Date('2026-01-02T00:00:00.000Z'), id: middle.id },
+    });
+
+    expect(secondPage.map((row) => row.id)).toEqual([oldest.id]);
+
+    await repository.markVerified(middle.id, CLIENT_ID, 1, new Date());
+
+    const verified = await repository.listByClient(CLIENT_ID, { limit: 10, status: 'VERIFIED' });
+
+    expect(verified.map((row) => row.id)).toEqual([middle.id]);
+    expect(
+      (await repository.listByClient(OTHER_CLIENT_ID, { limit: 10 })).map((row) => row.id),
+    ).toEqual([other.id]);
+  });
+
   it('records attempts on a pending verification', async () => {
     const created = await repository.createWithOutbox(newVerification());
 
