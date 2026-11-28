@@ -219,6 +219,10 @@ Your options:
   does not ship a combined entry point; do not pretend one process is running
   the worker when it is not.
 
+**This deployment** uses a paid Botkeep plan with four slots: the API, the
+delivery worker, PostgreSQL, and Redis all run on Botkeep. No combined entry
+point is needed.
+
 Running only the API is not a working OTP service: verifications are created and
 emails stay in the outbox until the worker runs.
 
