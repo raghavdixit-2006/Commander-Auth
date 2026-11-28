@@ -3,6 +3,7 @@
 Multi-tenant email OTP-as-a-Service. Third-party companies integrate over REST to
 send and verify one-time codes for their own users.
 
+- [User guide](docs/user-guide.md) — step-by-step console and API walkthrough for end users
 - [Architecture](docs/architecture.md) — modules, data ownership, delivery pipeline
 - [Deployment](docs/deployment.md) — configuration, migrations, Resend, runbook
 - [Split deployment](docs/split-deployment.md) — Vercel console + Botkeep API, CORS, deploy branches

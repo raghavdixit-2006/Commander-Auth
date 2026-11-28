@@ -75,13 +75,13 @@ stops you from overwriting a branch someone else changed.
 
 Import the GitHub repository and set:
 
-| Setting          | Value             |
-| ---------------- | ----------------- |
-| Framework        | Other             |
+| Setting           | Value             |
+| ----------------- | ----------------- |
+| Framework         | Other             |
 | Production branch | `deploy/frontend` |
-| Root directory   | `/`               |
-| Build command    | `node build.mjs`  |
-| Output directory | `dist`            |
+| Root directory    | `/`               |
+| Build command     | `node build.mjs`  |
+| Output directory  | `dist`            |
 
 Add the environment variable:
 
