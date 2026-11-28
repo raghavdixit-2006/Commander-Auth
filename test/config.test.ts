@@ -67,8 +67,18 @@ describe('loadConfig', () => {
     expect(config.RETENTION_BATCH_SIZE).toBe(1_000);
   });
 
+  it('treats an empty optional Resend key as unset for Mailpit', () => {
+    const config = loadConfig({ ...validEnv, RESEND_API_KEY: '' });
+
+    expect(config.EMAIL_PROVIDER).toBe('mailpit');
+    expect(config.RESEND_API_KEY).toBeUndefined();
+  });
+
   it('requires a Resend API key when Resend is selected', () => {
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend', RESEND_API_KEY: '' })).toThrow(
+      ConfigError,
+    );
     expect(
       loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_test' })
         .EMAIL_PROVIDER,

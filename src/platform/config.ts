@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+/**
+ * `.env` files commonly leave optional secrets as `KEY=`. Treat that as
+ * "not set" instead of an empty string, so copying `.env.example` does not
+ * fail validation when the provider does not need the secret.
+ */
+const optionalString = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().min(1).optional(),
+);
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -50,7 +60,7 @@ const envSchema = z
     EMAIL_FROM: z.email().default('no-reply@otpaas.local'),
     EMAIL_FROM_NAME: z.string().min(1).default('OTPaaS'),
     MAILPIT_API_URL: z.url().default('http://127.0.0.1:8025'),
-    RESEND_API_KEY: z.string().min(1).optional(),
+    RESEND_API_KEY: optionalString,
     EMAIL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
     EMAIL_RETRY_BASE_SECONDS: z.coerce.number().int().min(1).max(600).default(5),
     EMAIL_RETRY_MAX_SECONDS: z.coerce.number().int().min(1).max(3600).default(300),
