@@ -11,6 +11,11 @@ import { createDatabase } from './platform/db.js';
 import { registerErrorHandlers } from './platform/errors.js';
 import { registerHealthRoutes } from './platform/health.js';
 import { createLogger } from './platform/logger.js';
+import {
+  createHttpMetrics,
+  registerHttpMetrics,
+  registerMetricsRoute,
+} from './platform/metrics.js';
 import { registerOpenApi } from './platform/openapi.js';
 import { createRedis } from './platform/redis.js';
 import { registerSecurityHeaders } from './platform/security.js';
@@ -24,6 +29,7 @@ if (existsSync('.env')) {
 async function main(): Promise<void> {
   const config = loadConfig();
   const logger = createLogger(config);
+  const metrics = config.METRICS_ENABLED ? createHttpMetrics() : null;
   const database = createDatabase(config, logger);
   const redis = createRedis(config, logger);
   const clients = createClientsModule(database.db);
@@ -71,8 +77,13 @@ async function main(): Promise<void> {
   // Must run before routes so the generator captures their schemas.
   await registerOpenApi(app, { enabled: config.OPENAPI_ENABLED, version: '0.1.0' });
 
-  registerErrorHandlers(app);
+  registerErrorHandlers(app, metrics ?? undefined);
   registerSecurityHeaders(app);
+
+  if (metrics) {
+    registerHttpMetrics(app, metrics);
+  }
+
   registerHealthRoutes(app, {
     checkPostgres: () => database.pool.query('select 1'),
     checkRedis: () => redis.ping(),
@@ -80,6 +91,13 @@ async function main(): Promise<void> {
   clients.registerRoutes(app, { authenticate: auth.authenticate });
   otp.registerRoutes(app, { authenticate: auth.authenticate });
   usage.registerRoutes(app, { authenticate: auth.authenticate });
+
+  if (metrics) {
+    registerMetricsRoute(app, {
+      registry: metrics.registry,
+      ...(config.METRICS_TOKEN !== undefined ? { token: config.METRICS_TOKEN } : {}),
+    });
+  }
 
   let shuttingDown = false;
   const shutdown = async (signal: NodeJS.Signals): Promise<void> => {

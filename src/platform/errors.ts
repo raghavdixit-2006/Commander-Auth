@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger, FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppInstance } from './fastify.js';
+import { type ErrorMetrics, recordHttpError } from './metrics.js';
 
 export interface ProblemFieldError {
   path: string;
@@ -137,9 +138,14 @@ function mapClientError(status: number): { code: string; title: string; detail: 
   }
 }
 
-export function registerErrorHandlers<L extends FastifyBaseLogger>(app: AppInstance<L>): void {
+export function registerErrorHandlers<L extends FastifyBaseLogger>(
+  app: AppInstance<L>,
+  metrics?: ErrorMetrics,
+): void {
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof AppError) {
+      recordHttpError(metrics, request, error.status, error.code);
+
       return send(
         reply,
         toProblem(request, error.status, error.code, error.code, error.message, error.errors),
@@ -148,6 +154,8 @@ export function registerErrorHandlers<L extends FastifyBaseLogger>(app: AppInsta
     }
 
     if (error.validation) {
+      recordHttpError(metrics, request, 400, 'VALIDATION_ERROR');
+
       const errors = error.validation.map((issue) => ({
         path: issue.instancePath || '(body)',
         message: issue.message ?? 'Invalid value',
@@ -171,6 +179,7 @@ export function registerErrorHandlers<L extends FastifyBaseLogger>(app: AppInsta
     // instead of reporting everything as a generic 400 or a 500.
     if (typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500) {
       const mapped = mapClientError(error.statusCode);
+      recordHttpError(metrics, request, error.statusCode, mapped.code);
 
       return send(
         reply,
@@ -179,6 +188,7 @@ export function registerErrorHandlers<L extends FastifyBaseLogger>(app: AppInsta
     }
 
     request.log.error({ err: error }, 'unhandled error');
+    recordHttpError(metrics, request, 500, 'INTERNAL_ERROR');
 
     return send(
       reply,
@@ -192,10 +202,12 @@ export function registerErrorHandlers<L extends FastifyBaseLogger>(app: AppInsta
     );
   });
 
-  app.setNotFoundHandler((request, reply) =>
-    send(
+  app.setNotFoundHandler((request, reply) => {
+    recordHttpError(metrics, request, 404, 'NOT_FOUND');
+
+    return send(
       reply,
       toProblem(request, 404, 'NOT_FOUND', 'Not found', 'The requested resource does not exist.'),
-    ),
-  );
+    );
+  });
 }

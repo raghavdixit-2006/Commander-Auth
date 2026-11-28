@@ -46,8 +46,8 @@ docker run --rm --env-file .env otpaas:local node dist/migrate.js
 # API (the image's default CMD).
 docker run --env-file .env -p 8080:8080 otpaas:local
 
-# Worker.
-docker run --env-file .env otpaas:local node dist/worker.js
+# Worker. Publish 9464 only on the monitoring network.
+docker run --env-file .env -p 9464:9464 otpaas:local node dist/worker.js
 
 # One-shot maintenance jobs (run from cron / a scheduled task / a K8s Job).
 docker run --rm --env-file .env otpaas:local node dist/retention.js
@@ -84,6 +84,8 @@ services:
       DATABASE_URL: postgres://otpaas:otpaas@postgres:5432/otpaas
       REDIS_URL: redis://redis:6379
       MAILPIT_API_URL: http://mailpit:8025
+    ports:
+      - "9464:9464"
     depends_on:
       api:
         condition: service_started
@@ -180,6 +182,14 @@ Keep them in a secret manager. Rotating them has consequences — see
 | `RETENTION_DELIVERIES_DAYS`    | `30`    | `notification.email_deliveries` window             |
 | `RETENTION_VERIFICATIONS_DAYS` | `7`     | `otp.verifications` window                         |
 | `RETENTION_BATCH_SIZE`         | `1000`  | Rows deleted per batch, per table                  |
+
+### Metrics
+
+| Variable              | Default | Notes                                                        |
+| --------------------- | ------- | ------------------------------------------------------------ |
+| `METRICS_ENABLED`     | `true`  | Serves `/metrics` on the API and the worker metrics server   |
+| `METRICS_TOKEN`       | —       | When set, scrapes require `Authorization: Bearer <token>`    |
+| `WORKER_METRICS_PORT` | `9464`  | Worker-only metrics port; publish only on the monitoring net |
 
 ## Email provider
 
@@ -292,9 +302,9 @@ Recommended probe settings:
 - Liveness: every 10 s, timeout 2 s, failure threshold 3.
 - Readiness: every 5 s, timeout 3 s, failure threshold 2.
 
-The worker has no HTTP server. Use process supervision plus the scheduled ops
-check, which combines its heartbeat with the outbox backlog. Also alert on
-repeated `delivery worker pass failed` log lines.
+The worker exposes only metrics, not a health endpoint. Use process supervision
+plus the scheduled ops check, which combines its heartbeat with the outbox
+backlog. Also alert on repeated `delivery worker pass failed` log lines.
 
 ## Observability
 
@@ -306,12 +316,38 @@ Useful fields:
 - `deliveryId`, `verificationId`, `provider`, `attempt` — email pipeline
 - `err`, `context` — side-effect failures that did not fail the request
 
+### Metrics
+
+With `METRICS_ENABLED=true` (the default), the API serves Prometheus text
+metrics at `/metrics` on `PORT`, and the worker serves its own registry at
+`/metrics` on `WORKER_METRICS_PORT` (default `9464`). Scrape both targets.
+Route labels use templates, never raw URLs or ids.
+
+If `METRICS_TOKEN` is set, configure Prometheus to send it as a bearer token.
+Without a token, keep both endpoints off the public internet.
+
+```yaml
+scrape_configs:
+  - job_name: otpaas-api
+    static_configs:
+      - targets: ["api:8080"]
+  - job_name: otpaas-worker
+    static_configs:
+      - targets: ["worker:9464"]
+```
+
 Minimum alerts:
 
 1. Readiness failing for more than one minute.
-2. Outbox backlog: pending rows older than five minutes.
-3. `DEAD` outbox rows or `DEAD` email deliveries increasing.
-4. Provider failure rate (repeated `otp email delivery failed`).
+2. Worker heartbeat older than 60 seconds:
+   `time() - otpaas_worker_heartbeat_timestamp_seconds > 60`.
+3. Outbox backlog: pending rows older than five minutes (ops check), or a
+   rising `otpaas_email_deliveries_total{outcome="retry"}` rate.
+4. `DEAD` outbox rows or a rising
+   `rate(otpaas_email_deliveries_total{outcome="dead"}[5m])`.
+5. Server errors: `rate(otpaas_http_errors_total{code="INTERNAL_ERROR"}[5m]) > 0`.
+6. Latency above the SLO, for example
+   `histogram_quantile(0.95, sum by (le) (rate(otpaas_http_request_duration_seconds_bucket[5m]))) > 2`.
 
 ## Operational runbook
 
@@ -393,6 +429,7 @@ active in Neon; deleting a file does not invalidate a credential.
 - [ ] PostgreSQL and Redis are private, not publicly reachable.
 - [ ] Secrets come from a secret manager, not an image or repository.
 - [ ] `OPENAPI_ENABLED=false` if documentation should not be public.
+- [ ] `/metrics` restricted to the monitoring network or protected by `METRICS_TOKEN`.
 - [ ] Database backups enabled and restore tested.
 - [ ] Log retention and PII policy agreed (logs redact common PII fields but not every custom `metadata` value).
 - [ ] Rate limits reviewed for the expected tenant traffic.
@@ -402,10 +439,10 @@ active in Neon; deleting a file does not invalidate a credential.
 
 - Retention is batch deletes, not partitioning. At very high volume, move the
   three large tables to time-based partitions and drop partitions instead.
-- The worker has no HTTP health endpoint; liveness is the Redis heartbeat plus
-  the scheduled ops check.
-- No Prometheus metrics endpoint yet; the ops check emits a JSON snapshot that
-  a scheduler can scrape or forward.
+- The worker has no HTTP health endpoint; liveness is the Redis heartbeat, the
+  metrics endpoint, and the scheduled ops check.
+- Metrics are per process. With multiple API or worker replicas, aggregate in
+  Prometheus; the endpoints do not share a registry.
 - Email delivery is at-least-once in the narrow crash window between the
   provider call and the acknowledgement.
 - OpenAPI generation is versioned with the build, not published as a separate

@@ -68,13 +68,15 @@ pnpm dev        # API in this terminal
 pnpm worker     # delivery worker in a second terminal
 ```
 
-| Service    | Address                              |
-| ---------- | ------------------------------------ |
-| API        | http://localhost:8080                |
-| API docs   | http://localhost:8080/docs           |
-| Mailpit UI | http://localhost:8025                |
-| PostgreSQL | localhost:5433 (`otpaas` / `otpaas`) |
-| Redis      | localhost:6379                       |
+| Service        | Address                              |
+| -------------- | ------------------------------------ |
+| API            | http://localhost:8080                |
+| API docs       | http://localhost:8080/docs           |
+| API metrics    | http://localhost:8080/metrics        |
+| Worker metrics | http://localhost:9464/metrics        |
+| Mailpit UI     | http://localhost:8025                |
+| PostgreSQL     | localhost:5433 (`otpaas` / `otpaas`) |
+| Redis          | localhost:6379                       |
 
 Copy `.env.example` to `.env` and adjust as needed. `.env` is gitignored.
 
@@ -135,7 +137,7 @@ docker build -t otpaas:local .
 
 docker run --rm --env-file .env otpaas:local node dist/migrate.js  # migrations
 docker run --env-file .env -p 8080:8080 otpaas:local               # API (default CMD)
-docker run --env-file .env otpaas:local node dist/worker.js        # worker
+docker run --env-file .env -p 9464:9464 otpaas:local node dist/worker.js  # worker + metrics
 docker run --rm --env-file .env otpaas:local node dist/retention.js  # retention job
 docker run --rm --env-file .env otpaas:local node dist/ops-check.js  # liveness/backlog check
 ```
@@ -152,6 +154,58 @@ for a Compose example and the migration-before-rollout sequence.
 | ------------------- | ----------------------------------------------------------------------------------------- |
 | `GET /health/live`  | The process is running. No dependency checks.                                             |
 | `GET /health/ready` | PostgreSQL and Redis both answer. Returns 503 and names the failing dependency otherwise. |
+
+## Metrics
+
+Both processes expose Prometheus text metrics:
+
+| Process | Endpoint                                                |
+| ------- | ------------------------------------------------------- |
+| API     | `http://localhost:8080/metrics`                         |
+| Worker  | `http://localhost:9464/metrics` (`WORKER_METRICS_PORT`) |
+
+Set `METRICS_ENABLED=false` to disable both. Set `METRICS_TOKEN` to require
+`Authorization: Bearer <token>` on each scrape. Without a token, keep the
+endpoints reachable only from trusted networks.
+
+Core series:
+
+| Metric                                      | Meaning                                          |
+| ------------------------------------------- | ------------------------------------------------ |
+| `otpaas_http_requests_total`                | Requests by method, route template, and status   |
+| `otpaas_http_request_duration_seconds`      | Request latency histogram                        |
+| `otpaas_http_errors_total`                  | Error responses by stable `code` and status      |
+| `otpaas_email_deliveries_total`             | Provider attempts: `sent`, `retry`, or `dead`    |
+| `otpaas_worker_heartbeat_timestamp_seconds` | Last successful worker heartbeat, as a Unix time |
+| `otpaas_process_*`, `otpaas_nodejs_*`       | CPU, memory, GC, event loop, and runtime metrics |
+
+Labels use route templates such as `/v1/otp/verifications/:id`, never raw URLs,
+so cardinality stays bounded and ids or email addresses never appear.
+
+Example scrape configuration:
+
+```yaml
+scrape_configs:
+  - job_name: otpaas-api
+    static_configs:
+      - targets: ["api:8080"]
+  - job_name: otpaas-worker
+    static_configs:
+      - targets: ["worker:9464"]
+    # Only when METRICS_TOKEN is set:
+    # authorization:
+    #   type: Bearer
+    #   credentials: <token>
+```
+
+Useful queries:
+
+```promql
+sum by (route, status) (rate(otpaas_http_requests_total[5m]))
+histogram_quantile(0.95, sum by (le, route) (rate(otpaas_http_request_duration_seconds_bucket[5m])))
+rate(otpaas_email_deliveries_total{outcome="dead"}[5m])
+time() - otpaas_worker_heartbeat_timestamp_seconds
+```
 
 ## API documentation
 
@@ -325,6 +379,7 @@ back to other modules' tables.
 - [x] Phase 8 — packaging: multi-stage image, compiled migration job, staging dry run
 - [x] Phase 9 — ops: retention jobs, worker heartbeat, heartbeat/backlog check
 - [x] Phase 10 — idempotency: replay-safe generate/resend via `Idempotency-Key`
+- [x] Phase 11 — metrics: Prometheus endpoints for API requests and worker delivery
 
-Post-V1: tenant self-service dashboard, Prometheus metrics, and publishing the
-OpenAPI document as a build artifact.
+Post-V1: tenant self-service dashboard, per-client email templates, load
+testing, and publishing the OpenAPI document as a build artifact.

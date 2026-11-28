@@ -1,5 +1,6 @@
 import type { Logger } from 'pino';
 import type { OutboxHandoff } from '../../../platform/delivery.js';
+import type { DeliveryOutcome } from '../../../platform/metrics.js';
 import type { UsageEventType, UsageRecorder } from '../../../platform/usage.js';
 import type { EmailProvider } from './providers.js';
 import type { NotificationRepository } from './repository.js';
@@ -30,6 +31,8 @@ export interface DeliveryWorkerOptions {
   defaultBrandName: string;
   getBranding?: BrandingLookup;
   recordUsage?: UsageRecorder;
+  /** Called once per provider attempt with its outcome. */
+  onDeliveryAttempt?: (outcome: DeliveryOutcome, provider: string) => void;
   logger?: Pick<Logger, 'info' | 'warn' | 'error'>;
   onError?: (error: unknown, context: string) => void;
   now?: () => Date;
@@ -66,6 +69,7 @@ export class DeliveryWorker {
   private readonly defaultBrandName: string;
   private readonly getBranding: BrandingLookup;
   private readonly recordUsage: UsageRecorder;
+  private readonly onDeliveryAttempt: (outcome: DeliveryOutcome, provider: string) => void;
   private readonly logger?: Pick<Logger, 'info' | 'warn' | 'error'>;
   private readonly onError: (error: unknown, context: string) => void;
   private readonly now: () => Date;
@@ -81,6 +85,7 @@ export class DeliveryWorker {
     this.defaultBrandName = options.defaultBrandName;
     this.getBranding = options.getBranding ?? (async () => null);
     this.recordUsage = options.recordUsage ?? (async () => {});
+    this.onDeliveryAttempt = options.onDeliveryAttempt ?? (() => {});
     this.logger = options.logger;
     this.onError = options.onError ?? (() => {});
     this.now = options.now ?? (() => new Date());
@@ -208,6 +213,7 @@ export class DeliveryWorker {
 
       await this.repository.markSent(row.id, result.id, now);
       this.emitUsage(row, 'email.sent');
+      this.onDeliveryAttempt('sent', this.provider.name);
       this.logger?.info(
         {
           deliveryId: row.id,
@@ -226,6 +232,7 @@ export class DeliveryWorker {
       const nextAttemptAt = new Date(now.getTime() + delaySeconds * 1000);
 
       await this.repository.markAttemptFailed(row.id, describe(error), dead, nextAttemptAt, now);
+      this.onDeliveryAttempt(dead ? 'dead' : 'retry', this.provider.name);
 
       if (dead) {
         this.emitUsage(row, 'email.failed');

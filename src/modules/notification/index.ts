@@ -2,6 +2,7 @@ import { hostname } from 'node:os';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Logger } from 'pino';
 import type { OutboxHandoff } from '../../platform/delivery.js';
+import type { DeliveryOutcome } from '../../platform/metrics.js';
 import type { DeliveryBacklog } from '../../platform/ops.js';
 import type { UsageRecorder } from '../../platform/usage.js';
 import { createEmailProvider, type EmailProviderConfig } from './internal/providers.js';
@@ -17,6 +18,7 @@ export interface CreateNotificationModuleOptions {
   defaultBrandName: string;
   getBranding?: BrandingLookup;
   recordUsage?: UsageRecorder;
+  onDeliveryAttempt?: (outcome: DeliveryOutcome, provider: string) => void;
   workerId?: string;
   logger?: Pick<Logger, 'info' | 'warn' | 'error'>;
   onError?: (error: unknown, context: string) => void;
@@ -47,6 +49,9 @@ export function createNotificationModule(
     defaultBrandName: options.defaultBrandName,
     ...(options.getBranding !== undefined ? { getBranding: options.getBranding } : {}),
     ...(options.recordUsage !== undefined ? { recordUsage: options.recordUsage } : {}),
+    ...(options.onDeliveryAttempt !== undefined
+      ? { onDeliveryAttempt: options.onDeliveryAttempt }
+      : {}),
     ...(options.logger !== undefined ? { logger: options.logger } : {}),
     ...(options.onError !== undefined ? { onError: options.onError } : {}),
     ...(options.now !== undefined ? { now: options.now } : {}),

@@ -74,6 +74,20 @@ describe('loadConfig', () => {
     expect(config.RESEND_API_KEY).toBeUndefined();
   });
 
+  it('defaults metrics on and applies the worker metrics port', () => {
+    const config = loadConfig(validEnv);
+
+    expect(config.METRICS_ENABLED).toBe(true);
+    expect(config.METRICS_TOKEN).toBeUndefined();
+    expect(config.WORKER_METRICS_PORT).toBe(9464);
+  });
+
+  it('parses metrics switches and treats a blank token as unset', () => {
+    expect(loadConfig({ ...validEnv, METRICS_ENABLED: 'false' }).METRICS_ENABLED).toBe(false);
+    expect(loadConfig({ ...validEnv, METRICS_TOKEN: '' }).METRICS_TOKEN).toBeUndefined();
+    expect(loadConfig({ ...validEnv, METRICS_TOKEN: 'secret' }).METRICS_TOKEN).toBe('secret');
+  });
+
   it('requires a Resend API key when Resend is selected', () => {
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend' })).toThrow(ConfigError);
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend', RESEND_API_KEY: '' })).toThrow(

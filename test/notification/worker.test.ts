@@ -213,6 +213,7 @@ function build(overrides: Partial<DeliveryLimits> = {}) {
   const limited: DeliveryLimits = { ...LIMITS, ...overrides };
   let current = NOW;
   const usage: UsageEvent[] = [];
+  const outcomes: Array<{ outcome: string; provider: string }> = [];
 
   const worker = new DeliveryWorker({
     handoff,
@@ -226,6 +227,9 @@ function build(overrides: Partial<DeliveryLimits> = {}) {
     recordUsage: async (event) => {
       usage.push(event);
     },
+    onDeliveryAttempt: (outcome, providerName) => {
+      outcomes.push({ outcome, provider: providerName });
+    },
     now: () => current,
   });
 
@@ -235,6 +239,7 @@ function build(overrides: Partial<DeliveryLimits> = {}) {
     repository,
     provider,
     usage,
+    outcomes,
     advance(seconds: number) {
       current = new Date(current.getTime() + seconds * 1000);
     },
@@ -347,5 +352,24 @@ describe('DeliveryWorker', () => {
 
     expect(repository.rows.size).toBe(1);
     expect(provider.sent).toHaveLength(1);
+  });
+
+  it('reports sent, retry, and dead outcomes for metrics', async () => {
+    const sent = build();
+    sent.handoff.queue.push(claimed());
+    await sent.worker.tick();
+    expect(sent.outcomes).toEqual([{ outcome: 'sent', provider: 'fake' }]);
+
+    const retry = build();
+    retry.handoff.queue.push(claimed());
+    retry.provider.failNext = true;
+    await retry.worker.tick();
+    expect(retry.outcomes).toEqual([{ outcome: 'retry', provider: 'fake' }]);
+
+    const dead = build({ maxAttempts: 1 });
+    dead.handoff.queue.push(claimed());
+    dead.provider.failNext = true;
+    await dead.worker.tick();
+    expect(dead.outcomes).toEqual([{ outcome: 'dead', provider: 'fake' }]);
   });
 });

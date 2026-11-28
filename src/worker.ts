@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import type { Server } from 'node:http';
 import { loadEnvFile } from 'node:process';
 import { createClientsModule } from './modules/clients/index.js';
 import { createNotificationModule } from './modules/notification/index.js';
@@ -7,6 +8,7 @@ import { createUsageModule } from './modules/usage/index.js';
 import { loadConfig } from './platform/config.js';
 import { createDatabase } from './platform/db.js';
 import { createLogger } from './platform/logger.js';
+import { createWorkerMetrics, METRICS_PATH, startMetricsServer } from './platform/metrics.js';
 import { WORKER_HEARTBEAT_KEY } from './platform/ops.js';
 import { createRedis } from './platform/redis.js';
 
@@ -18,8 +20,10 @@ if (existsSync('.env')) {
 async function main(): Promise<void> {
   const config = loadConfig();
   const logger = createLogger(config);
+  const metrics = config.METRICS_ENABLED ? createWorkerMetrics() : null;
   const database = createDatabase(config, logger);
   const redis = createRedis(config, logger);
+  let metricsServer: Server | undefined;
 
   const clients = createClientsModule(database.db);
   const usage = createUsageModule({ db: database.db });
@@ -68,6 +72,12 @@ async function main(): Promise<void> {
     },
     defaultBrandName: config.EMAIL_FROM_NAME,
     recordUsage: (event) => usage.service.record(event),
+    ...(metrics !== null
+      ? {
+          onDeliveryAttempt: (outcome, provider) =>
+            metrics.emailDeliveries.inc({ outcome, provider }),
+        }
+      : {}),
     getBranding: async (clientId) => {
       const client = await clients.service.findClientById(clientId);
 
@@ -84,6 +94,29 @@ async function main(): Promise<void> {
     logger,
     onError: (error, context) => logger.error({ err: error, context }, 'notification error'),
   });
+
+  if (metrics) {
+    try {
+      metricsServer = await startMetricsServer({
+        registry: metrics.registry,
+        port: config.WORKER_METRICS_PORT,
+        host: config.HOST,
+        ...(config.METRICS_TOKEN !== undefined ? { token: config.METRICS_TOKEN } : {}),
+        logger,
+      });
+      logger.info(
+        { port: config.WORKER_METRICS_PORT, path: METRICS_PATH },
+        'worker metrics server started',
+      );
+    } catch (error) {
+      // Metrics are optional; the delivery loop matters more than the scrape
+      // endpoint. A taken port is logged, not fatal.
+      logger.error(
+        { err: error, port: config.WORKER_METRICS_PORT },
+        'worker metrics server failed to start',
+      );
+    }
+  }
 
   logger.info(
     {
@@ -102,6 +135,9 @@ async function main(): Promise<void> {
   const heartbeat = (): void => {
     void redis
       .set(WORKER_HEARTBEAT_KEY, new Date().toISOString(), 'PX', heartbeatIntervalMs * 3)
+      .then(() => {
+        metrics?.workerHeartbeat.set(Date.now() / 1000);
+      })
       .catch((error: unknown) => logger.error({ err: error }, 'worker heartbeat failed'));
   };
   // The first command may race the initial connection (offline queue is off).
@@ -124,6 +160,7 @@ async function main(): Promise<void> {
     try {
       notification.worker.stop();
       clearInterval(heartbeatTimer);
+      metricsServer?.close();
       await database.pool.end();
       redis.disconnect();
       process.exit(0);

@@ -79,6 +79,17 @@ const envSchema = z
     OPS_HEARTBEAT_STALE_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
     OPS_BACKLOG_WARN_SECONDS: z.coerce.number().int().min(30).max(86_400).default(300),
 
+    // Prometheus metrics. The API serves /metrics on its main port; the worker
+    // serves the same registry on WORKER_METRICS_PORT. Set METRICS_TOKEN to
+    // require `Authorization: Bearer <token>`; otherwise restrict access at
+    // the network layer in production.
+    METRICS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    METRICS_TOKEN: optionalString,
+    WORKER_METRICS_PORT: z.coerce.number().int().positive().max(65535).default(9464),
+
     // Retention. The job is run out-of-band (cron, scheduled task, K8s Job),
     // never by the API or worker. Adjust windows to the local data policy.
     RETENTION_USAGE_DAYS: z.coerce.number().int().min(1).max(3650).default(90),

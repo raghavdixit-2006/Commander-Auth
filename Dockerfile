@@ -39,5 +39,6 @@ COPY drizzle ./drizzle
 RUN addgroup -S app && adduser -S -G app app
 USER app
 
-EXPOSE 8080
+# 8080 is the API; 9464 is the worker's metrics endpoint.
+EXPOSE 8080 9464
 CMD ["node", "dist/server.js"]
