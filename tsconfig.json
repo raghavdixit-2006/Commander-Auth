@@ -24,6 +24,7 @@
     "src/**/*.ts",
     "test/**/*.ts",
     "scripts/**/*.ts",
+    "demo/**/*.ts",
     "drizzle.config.ts",
     "vitest.config.ts",
     "vitest.integration.config.ts"

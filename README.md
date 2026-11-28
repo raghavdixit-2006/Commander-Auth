@@ -78,6 +78,22 @@ pnpm worker     # delivery worker in a second terminal
 
 Copy `.env.example` to `.env` and adjust as needed. `.env` is gitignored.
 
+## Demo app
+
+`demo/` holds a small browser page for the full flow: enter an email, read the
+code in Mailpit, then verify it. The page calls a local Node server, which adds
+the API key, so the key never reaches the browser.
+
+```powershell
+pnpm create-api-key -- --email admin@acme.test --label "demo app"
+# Add the printed key to .env as OTPAAS_API_KEY=...
+pnpm demo
+```
+
+Open http://localhost:3000. The API and worker must already be running.
+`OTPAAS_API_URL` defaults to `http://127.0.0.1:8080` and `DEMO_PORT` to `3000`.
+See [demo/README.md](demo/README.md) for details.
+
 ## Commands
 
 ```powershell
@@ -102,6 +118,7 @@ pnpm docker:build:staging # build the container image (otpaas:staging)
 pnpm seed             # create the demo tenant (idempotent)
 pnpm create-api-key   # issue an API key for a client (prints it once)
 pnpm peek-outbox      # decrypt and print pending OTP deliveries (local only)
+pnpm demo             # run the browser demo at http://localhost:3000
 ```
 
 Postgres is published on **5433**, not 5432, because a native PostgreSQL
