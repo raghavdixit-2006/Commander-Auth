@@ -129,15 +129,16 @@ Keep them in a secret manager. Rotating them has consequences — see
 
 ### Server and hardening
 
-| Variable             | Default     | Notes                                                   |
-| -------------------- | ----------- | ------------------------------------------------------- |
-| `NODE_ENV`           | development | Set to `production` outside local development           |
-| `HOST`               | `0.0.0.0`   | Bind address                                            |
-| `PORT`               | `8080`      | API port                                                |
-| `LOG_LEVEL`          | `info`      | Pino level                                              |
-| `BODY_LIMIT_BYTES`   | `65536`     | Maximum JSON request body                               |
-| `REQUEST_TIMEOUT_MS` | `30000`     | Maximum time to receive a full request; `0` disables    |
-| `OPENAPI_ENABLED`    | `true`      | `/docs/json` and `/docs`; set `false` for a private API |
+| Variable             | Default     | Notes                                                             |
+| -------------------- | ----------- | ----------------------------------------------------------------- |
+| `NODE_ENV`           | development | Set to `production` outside local development                     |
+| `HOST`               | `0.0.0.0`   | Bind address                                                      |
+| `PORT`               | `8080`      | API port                                                          |
+| `LOG_LEVEL`          | `info`      | Pino level                                                        |
+| `LOG_PRETTY`         | `true`      | Human-readable logs outside production; always JSON in production |
+| `BODY_LIMIT_BYTES`   | `65536`     | Maximum JSON request body                                         |
+| `REQUEST_TIMEOUT_MS` | `30000`     | Maximum time to receive a full request; `0` disables              |
+| `OPENAPI_ENABLED`    | `true`      | `/docs/json` and `/docs`; set `false` for a private API           |
 
 ### OTP engine
 

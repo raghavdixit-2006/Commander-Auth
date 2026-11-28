@@ -18,6 +18,12 @@ const envSchema = z
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
+    // Human-readable logs for local work. Always off in production, where the
+    // output must stay machine-parseable JSON on stdout.
+    LOG_PRETTY: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform((value) => (value === undefined ? undefined : value === 'true')),
     DATABASE_URL: z.url(),
     REDIS_URL: z.url(),
 

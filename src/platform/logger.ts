@@ -18,10 +18,28 @@ const REDACT_PATHS = [
 ];
 
 export function createLogger(config: AppConfig): Logger {
+  // Local terminals get coloured one-line logs. Production always emits JSON
+  // so a log collector can parse it, and so the dev-only pino-pretty package
+  // is never loaded from the slim runtime image.
+  const pretty = config.NODE_ENV !== 'production' && (config.LOG_PRETTY ?? true);
+
   return pino({
     level: config.LOG_LEVEL,
     base: { service: 'otpaas' },
     timestamp: pino.stdTimeFunctions.isoTime,
     redact: { paths: REDACT_PATHS, censor: '[redacted]' },
+    ...(pretty
+      ? {
+          transport: {
+            target: 'pino-pretty',
+            options: {
+              colorize: true,
+              translateTime: 'SYS:HH:MM:ss.l',
+              ignore: 'pid,hostname,service',
+              singleLine: true,
+            },
+          },
+        }
+      : {}),
   });
 }

@@ -88,6 +88,12 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...validEnv, METRICS_TOKEN: 'secret' }).METRICS_TOKEN).toBe('secret');
   });
 
+  it('parses LOG_PRETTY as an optional switch', () => {
+    expect(loadConfig(validEnv).LOG_PRETTY).toBeUndefined();
+    expect(loadConfig({ ...validEnv, LOG_PRETTY: 'true' }).LOG_PRETTY).toBe(true);
+    expect(loadConfig({ ...validEnv, LOG_PRETTY: 'false' }).LOG_PRETTY).toBe(false);
+  });
+
   it('requires a Resend API key when Resend is selected', () => {
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend' })).toThrow(ConfigError);
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend', RESEND_API_KEY: '' })).toThrow(
