@@ -16,6 +16,8 @@ beforeAll(async () => {
     writeFile(join(root, 'app.css'), 'body { color: #111; }'),
     writeFile(join(root, 'app.js'), 'console.log("console");'),
     writeFile(join(root, 'config.js'), 'window.OTPAAS_API_BASE = "";'),
+    writeFile(join(root, 'guide.html'), '<!doctype html><title>Guide</title>'),
+    writeFile(join(root, 'guide.css'), 'body { color: #222; }'),
   ]);
 
   app = Fastify({ genReqId: () => 'req_test' });
@@ -29,12 +31,14 @@ afterAll(async () => {
 });
 
 describe('loadDashboardAssets', () => {
-  it('reads the four files from the supplied root', async () => {
+  it('reads the six files from the supplied root', async () => {
     await expect(loadDashboardAssets(root)).resolves.toEqual({
       html: '<!doctype html><title>Console</title>',
       css: 'body { color: #111; }',
       js: 'console.log("console");',
       config: 'window.OTPAAS_API_BASE = "";',
+      guideHtml: '<!doctype html><title>Guide</title>',
+      guideCss: 'body { color: #222; }',
     });
   });
 
@@ -83,6 +87,26 @@ describe('dashboard routes', () => {
     expect(config.statusCode).toBe(200);
     expect(config.headers['content-type']).toBe('text/javascript; charset=utf-8');
     expect(config.body).toBe('window.OTPAAS_API_BASE = "";');
+  });
+
+  it('serves the guide at both spellings with the same strict headers', async () => {
+    for (const url of ['/dashboard/guide', '/dashboard/guide.html']) {
+      const response = await app.inject({ method: 'GET', url });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-type']).toBe('text/html; charset=utf-8');
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['content-security-policy']).toContain("default-src 'none'");
+      expect(response.body).toContain('<title>Guide</title>');
+    }
+  });
+
+  it('serves the guide stylesheet', async () => {
+    const response = await app.inject({ method: 'GET', url: '/dashboard/guide.css' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toBe('text/css; charset=utf-8');
+    expect(response.body).toBe('body { color: #222; }');
   });
 
   it('does not expose other files', async () => {

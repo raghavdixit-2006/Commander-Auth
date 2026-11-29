@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>OTPaaS · User guide</title>
+    <link rel="stylesheet" href="guide.css" />
+  </head>
+  <body>
+    <header class="doc-top">
+      <a class="doc-brand" href="./">
+        <span class="doc-mark" aria-hidden="true"></span>
+        <span class="doc-wordmark">OTPaaS</span>
+      </a>
+      <a class="doc-back" href="./">Back to console</a>
+    </header>
+    <main class="doc">
+<h1>OTPaaS user guide</h1>
+<p>This guide takes you from an empty screen to a working email OTP flow. It has two parts:</p>
+<ul><li><strong>Part A — the console.</strong> Click through usage, verifications, deliveries, keys, and branding.</li><li><strong>Part B — the API.</strong> Send and check codes from your own application.</li></ul>
+<p>You do not need both. If you only use the console, stop after Part A.</p>
+<h2>What OTPaaS does</h2>
+<p>Your application asks OTPaaS to send a six-digit code to a user's email address. OTPaaS creates the code, emails it, and checks the code when the user types it back.</p>
+<p>Three rules matter from the start:</p>
+<ol><li><strong>The API never returns the code.</strong> It only goes to the email address.</li><li><strong>A code expires.</strong> The default lifetime is 5 minutes.</li><li><strong>A code can be guessed a limited number of times.</strong> The default is 5 tries.</li></ol>
+<h2>Words used in this guide</h2>
+<div class="table-wrap"><table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td>Tenant / client</td><td>Your company's account. Every key and every record belongs to one tenant.</td></tr><tr><td>API key</td><td>The secret your code sends to prove which tenant it is.</td></tr><tr><td>Verification</td><td>One &quot;send this code and check it&quot; job. It has an id and a status.</td></tr><tr><td>Delivery</td><td>One attempt to email a code. A verification can have more than one after resends.</td></tr><tr><td>Scope</td><td>A permission carried by an API key, such as <code>otp:write</code>.</td></tr><tr><td>Console</td><td>The web dashboard served at <code>/dashboard/</code>.</td></tr></tbody></table></div>
+<h2>Quick start</h2>
+<ol><li>Get an API key (Step A1).</li><li>Open the console and sign in with the key (Step A2).</li><li>Call <code>POST /v1/otp/generate</code> with a user's email (Step B1).</li><li>Read the six-digit code from that inbox.</li><li>Call <code>POST /v1/otp/verify</code> with the verification id and the code (Step B2).</li></ol>
+<hr>
+<h2>Part A — the console</h2>
+<h3>Step A1. Get an API key</h3>
+<p>A key is <strong>created</strong>, never looked up. The full value is shown once and only a hash is stored.</p>
+<p>Ask the person who runs your server to run:</p>
+<pre><code class="language-powershell">pnpm create-api-key -- --email admin@acme.test --label &quot;console&quot;</code></pre>
+<p>Options:</p>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>--email</code></td><td>The tenant that owns the key. Required.</td><td>—</td></tr><tr><td><code>--label</code></td><td>A name you will recognise later.</td><td>none</td></tr><tr><td><code>--scopes</code></td><td>Comma-separated permissions.</td><td>all scopes</td></tr><tr><td><code>--environment</code></td><td><code>live</code> or <code>test</code>.</td><td><code>live</code></td></tr><tr><td><code>--expires</code></td><td>ISO date after which the key stops working.</td><td>never</td></tr></tbody></table></div>
+<p>The key looks like this:</p>
+<pre><code>otpaas_live_c7d176b13cd9f4e3_bf69b56afa5eaf30…</code></pre>
+<p>Copy it somewhere safe. You cannot see it again.</p>
+<h3>Step A2. Sign in</h3>
+<ol><li>Open the console:<ul><li>Self-hosted: <code>http://127.0.0.1:8080/dashboard/</code></li><li>Hosted: your Vercel URL.</li></ul></li><li>Paste the key into <strong>API key</strong>. Use <strong>Show</strong> if you want to check it.</li><li>Click <strong>Connect</strong>.</li></ol>
+<p>The key is kept in <code>sessionStorage</code> for that browser tab. Closing the tab signs you out. No cookies are used.</p>
+<p>If the key is rejected, the console clears it and asks again. That means the key is wrong, revoked, expired, or was created with a different <code>API_KEY_PEPPER</code>.</p>
+<h3>Step A3. Overview</h3>
+<p>The Overview shows the health of your flow for the last 7, 30, or 90 days.</p>
+<ul><li><strong>OTP generated</strong> — how many codes your application requested.</li><li><strong>Verified</strong> — how many users typed the right code.</li><li><strong>Verification rate</strong> — verified divided by generated, as a percentage.</li><li><strong>Email failures</strong> — deliveries that ended in <code>DEAD</code>.</li><li><strong>Verification volume</strong> — a daily chart of generated versus verified.</li><li><strong>Recent verifications</strong> and <strong>recent deliveries</strong> — the newest five of each.</li></ul>
+<p>If email failures are above zero, a notice links you to the Deliveries page.</p>
+<h3>Step A4. Verifications</h3>
+<p>This page lists every verification, newest first.</p>
+<ol><li>Use the filter to show <strong>All</strong>, <strong>Pending</strong>, <strong>Verified</strong>, <strong>Expired</strong>, or <strong>Invalidated</strong>.</li><li>Read the columns: recipient, status, attempts used, resend count, created time, and expiry time.</li><li>Click <strong>Load more</strong> to fetch the next page.</li></ol>
+<p>A verification moves through these states:</p>
+<div class="table-wrap"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><code>PENDING</code></td><td>Waiting for the user to type the code.</td></tr><tr><td><code>VERIFIED</code></td><td>The right code was entered. The code is now used up.</td></tr><tr><td><code>EXPIRED</code></td><td>The time limit passed before the user typed the code.</td></tr><tr><td><code>INVALIDATED</code></td><td>Too many wrong attempts, or the code was replaced and then abandoned.</td></tr></tbody></table></div>
+<h3>Step A5. Deliveries</h3>
+<p>This page lists every email attempt.</p>
+<div class="table-wrap"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><code>PENDING</code></td><td>Queued, not sent yet.</td></tr><tr><td><code>SENDING</code></td><td>A worker has taken it.</td></tr><tr><td><code>SENT</code></td><td>The email provider accepted it.</td></tr><tr><td><code>DEAD</code></td><td>Every retry failed. <code>lastError</code> holds the reason.</td></tr><tr><td><code>SUPERSEDED</code></td><td>A newer code replaced this email before it went out.</td></tr></tbody></table></div>
+<p>Use this page when a user says &quot;I never got the email&quot;. Check <code>lastError</code> first.</p>
+<h3>Step A6. API keys</h3>
+<ol><li>Click <strong>Create key</strong>.</li><li>Fill in a <strong>label</strong> such as &quot;Production server&quot; or &quot;Staging worker&quot;.</li><li>Choose <strong>Live</strong> or <strong>Test</strong>.</li><li>Tick the <strong>scopes</strong> the key needs. All are ticked by default.</li><li>Choose an <strong>expiry</strong>: never, 30 days, 90 days, or 1 year.</li><li>Click <strong>Create key</strong> and copy the secret immediately.</li></ol>
+<p>Rules to know:</p>
+<ul><li>A new key can only hold scopes that the key you are signed in with already has.</li><li><strong>Revoke</strong> stops a key immediately. Revoked keys stay in the list so you can see what happened.</li><li>Create one key per server or environment, so you can revoke one without breaking the others.</li></ul>
+<h3>Step A7. Branding</h3>
+<p>This page changes how your OTP email looks.</p>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Rule</th></tr></thead><tbody><tr><td>Sender name</td><td>1–100 characters. Empty falls back to your company name.</td></tr><tr><td>Logo URL</td><td>Must start with <code>https://</code>. A square image at least 64×64 works best.</td></tr><tr><td>Brand colour</td><td>Six-digit hex, for example <code>#2563EB</code>.</td></tr></tbody></table></div>
+<p>The preview on the right updates as you type. Click <strong>Save changes</strong> to apply it. The next email your tenant sends uses the new branding.</p>
+<hr>
+<h2>Part B — the API</h2>
+<p>The base URL is your API host, for example <code>https://api.example.com</code> or <code>http://127.0.0.1:8080</code> locally.</p>
+<p>Every request needs one of these headers:</p>
+<pre><code>Authorization: Bearer &lt;your key&gt;</code></pre>
+<p>or</p>
+<pre><code>X-API-Key: &lt;your key&gt;</code></pre>
+<p>Interactive documentation is served at <code>/docs</code>. The raw OpenAPI document is at <code>/docs/json</code>.</p>
+<h3>Step B1. Send a code</h3>
+<pre><code class="language-powershell">$env:OTPAAS_API_KEY = &quot;otpaas_live_...&quot;
+
+curl.exe -i -X POST &quot;http://127.0.0.1:8080/v1/otp/generate&quot; `
+  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot; `
+  -H &quot;Content-Type: application/json&quot; `
+  -H &quot;Idempotency-Key: signup-2026-11-28-001&quot; `
+  -d '{&quot;email&quot;:&quot;user@example.com&quot;}'</code></pre>
+<p>A successful call returns <code>201 Created</code> with a <code>location</code> header and a body like this:</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70&quot;,
+  &quot;status&quot;: &quot;PENDING&quot;,
+  &quot;attempts&quot;: 0,
+  &quot;maxAttempts&quot;: 5,
+  &quot;resendCount&quot;: 0,
+  &quot;expiresAt&quot;: &quot;2026-11-28T16:30:00.000Z&quot;,
+  &quot;verifiedAt&quot;: null,
+  &quot;createdAt&quot;: &quot;2026-11-28T16:25:00.000Z&quot;
+}</code></pre>
+<p>What happened behind the scenes:</p>
+<ol><li>OTPaaS made a random six-digit code.</li><li>It stored the code hashed, and the email content encrypted.</li><li>It queued a delivery for the worker.</li><li>The worker sent the email.</li></ol>
+<p>The response does <strong>not</strong> contain the code. Save the <code>id</code>; you need it in the next step.</p>
+<p>The body also accepts an optional <code>metadata</code> object of string values. It is carried through to the delivery payload.</p>
+<h3>Step B2. Check the code</h3>
+<p>When the user types the six digits, send them back:</p>
+<pre><code class="language-powershell">curl.exe -i -X POST &quot;http://127.0.0.1:8080/v1/otp/verify&quot; `
+  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot; `
+  -H &quot;Content-Type: application/json&quot; `
+  -d '{&quot;verificationId&quot;:&quot;6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70&quot;,&quot;code&quot;:&quot;123456&quot;}'</code></pre>
+<p>A correct code returns <code>200 OK</code>:</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70&quot;,
+  &quot;status&quot;: &quot;VERIFIED&quot;,
+  &quot;attempts&quot;: 1,
+  &quot;maxAttempts&quot;: 5,
+  &quot;resendCount&quot;: 0,
+  &quot;expiresAt&quot;: &quot;2026-11-28T16:30:00.000Z&quot;,
+  &quot;verifiedAt&quot;: &quot;2026-11-28T16:25:42.000Z&quot;,
+  &quot;createdAt&quot;: &quot;2026-11-28T16:25:00.000Z&quot;,
+  &quot;attemptsRemaining&quot;: 4
+}</code></pre>
+<p>The code is consumed on success. Sending the same verify request again returns <code>200</code> with <code>attemptsRemaining: 0</code>; it is not an error.</p>
+<p>A wrong code returns <code>401</code> with code <code>INVALID_CODE</code> and a message such as <code>The code is incorrect. 3 attempts remaining.</code></p>
+<h3>Step B3. Resend a code</h3>
+<p>If the user did not get the email:</p>
+<pre><code class="language-powershell">curl.exe -i -X POST &quot;http://127.0.0.1:8080/v1/otp/resend&quot; `
+  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot; `
+  -H &quot;Content-Type: application/json&quot; `
+  -d '{&quot;verificationId&quot;:&quot;6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70&quot;}'</code></pre>
+<p>A resend:</p>
+<ul><li>creates a new code inside the same verification,</li><li>resets the attempt counter,</li><li>restarts the expiry clock,</li><li>marks the previous pending email <code>SUPERSEDED</code>.</li></ul>
+<p>Only the newest code works.</p>
+<p>There is a cooldown (30 seconds by default) and a resend limit (3 by default). Breaking either returns <code>429 RATE_LIMITED</code> with a <code>retry-after</code> header. Resending an expired verification returns <code>410 VERIFICATION_EXPIRED</code>; resending one that is verified or invalidated returns <code>409 VERIFICATION_NOT_ACTIVE</code>.</p>
+<h3>Step B4. Look up a verification</h3>
+<pre><code class="language-powershell">curl.exe &quot;http://127.0.0.1:8080/v1/otp/verifications/6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70&quot; `
+  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot;</code></pre>
+<p>To list them:</p>
+<pre><code class="language-powershell">curl.exe &quot;http://127.0.0.1:8080/v1/otp/verifications?limit=20&amp;status=PENDING&quot; `
+  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot;</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Query</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>limit</code></td><td>Page size, 1–100.</td><td>20</td></tr><tr><td><code>cursor</code></td><td>Opaque value from the previous page.</td><td>none</td></tr><tr><td><code>status</code></td><td><code>PENDING</code>, <code>VERIFIED</code>, <code>EXPIRED</code>, or <code>INVALIDATED</code>.</td><td>all</td></tr></tbody></table></div>
+<p>The response is <code>{ &quot;items&quot;: [...], &quot;nextCursor&quot;: &quot;...&quot; }</code>. When <code>nextCursor</code> is <code>null</code>, you are on the last page. List items also include <code>email</code>; the single verification response does not.</p>
+<h3>Step B5. Read usage</h3>
+<pre><code class="language-powershell">curl.exe &quot;http://127.0.0.1:8080/v1/usage/summary?from=2026-11-01T00:00:00Z&amp;to=2026-11-28T00:00:00Z&quot; `
+  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot;</code></pre>
+<pre><code class="language-json">{
+  &quot;clientId&quot;: &quot;49836dd3-19f4-4a43-a019-ac8348f0c805&quot;,
+  &quot;from&quot;: &quot;2026-11-01T00:00:00.000Z&quot;,
+  &quot;to&quot;: &quot;2026-11-28T00:00:00.000Z&quot;,
+  &quot;total&quot;: 180,
+  &quot;counts&quot;: {
+    &quot;otp.generated&quot;: 60,
+    &quot;otp.resent&quot;: 4,
+    &quot;otp.verified&quot;: 52,
+    &quot;email.sent&quot;: 64,
+    &quot;email.failed&quot;: 0
+  }
+}</code></pre>
+<p>For a chart, use the series endpoint:</p>
+<pre><code class="language-powershell">curl.exe &quot;http://127.0.0.1:8080/v1/usage/series?interval=day&amp;from=2026-11-01T00:00:00Z&amp;to=2026-11-28T00:00:00Z&quot; `
+  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot;</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Query</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>from</code></td><td>ISO 8601 date or date-time.</td><td>30 days before <code>to</code></td></tr><tr><td><code>to</code></td><td>ISO 8601 date or date-time.</td><td>now</td></tr><tr><td><code>interval</code></td><td><code>hour</code> or <code>day</code>.</td><td><code>day</code></td></tr></tbody></table></div>
+<p>Rules: the window cannot exceed one year, and an <code>hour</code> series cannot span more than 7 days. Empty buckets come back as zero so a chart has a continuous axis.</p>
+<h3>Step B6. Read deliveries</h3>
+<pre><code class="language-powershell">curl.exe &quot;http://127.0.0.1:8080/v1/notifications/deliveries?limit=20&quot; `
+  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot;</code></pre>
+<p>Each item has <code>id</code>, <code>verificationId</code>, <code>provider</code>, <code>status</code>, <code>attempts</code>, <code>maxAttempts</code>, <code>lastError</code>, <code>nextAttemptAt</code>, <code>sentAt</code>, <code>createdAt</code>, and <code>updatedAt</code>.</p>
+<p>Recipients and email bodies are never included here. That is deliberate.</p>
+<hr>
+<h2>Scopes</h2>
+<p>Give each key only what it needs.</p>
+<div class="table-wrap"><table><thead><tr><th>Scope</th><th>Allows</th></tr></thead><tbody><tr><td><code>otp:write</code></td><td>Generate, resend, and verify codes.</td></tr><tr><td><code>otp:read</code></td><td>List and read verifications, and list deliveries.</td></tr><tr><td><code>usage:read</code></td><td>Read usage summary and series.</td></tr><tr><td><code>keys:manage</code></td><td>List, create, and revoke API keys.</td></tr><tr><td><code>client:read</code></td><td>Read the tenant profile and branding.</td></tr><tr><td><code>client:write</code></td><td>Update branding.</td></tr></tbody></table></div>
+<p>The console reads your profile with <code>client:read</code>. Without it you can still sign in, but the tenant name stays blank. Each page then needs its own scope; a missing scope shows &quot;Not available for this key&quot; instead of data.</p>
+<h2>Limits and defaults</h2>
+<div class="table-wrap"><table><thead><tr><th>Setting</th><th>Default</th><th>Environment variable</th></tr></thead><tbody><tr><td>Code lifetime</td><td>5 minutes</td><td><code>OTP_TTL_SECONDS</code></td></tr><tr><td>Tries per code</td><td>5</td><td><code>OTP_MAX_ATTEMPTS</code></td></tr><tr><td>Resend cooldown</td><td>30 seconds</td><td><code>OTP_RESEND_COOLDOWN_SECONDS</code></td></tr><tr><td>Resends per verification</td><td>3</td><td><code>OTP_MAX_RESENDS</code></td></tr><tr><td>Requests per tenant</td><td>60 per minute</td><td><code>OTP_RATE_LIMIT_CLIENT_PER_MINUTE</code></td></tr><tr><td>Requests per IP</td><td>30 per minute</td><td><code>OTP_RATE_LIMIT_IP_PER_MINUTE</code></td></tr><tr><td>Requests per recipient</td><td>5 per hour</td><td><code>OTP_RATE_LIMIT_EMAIL_PER_HOUR</code></td></tr><tr><td>Email retries</td><td>5</td><td><code>EMAIL_MAX_ATTEMPTS</code></td></tr></tbody></table></div>
+<p>Rate-limited responses are <code>429</code> and include <code>retry-after</code> in seconds.</p>
+<h2>Errors</h2>
+<p>Every error is an RFC 9457 problem document:</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;https://otpaas.dev/problems/invalid_code&quot;,
+  &quot;title&quot;: &quot;INVALID_CODE&quot;,
+  &quot;status&quot;: 401,
+  &quot;detail&quot;: &quot;The code is incorrect. 4 attempts remaining.&quot;,
+  &quot;instance&quot;: &quot;/v1/otp/verify&quot;,
+  &quot;code&quot;: &quot;INVALID_CODE&quot;,
+  &quot;requestId&quot;: &quot;0f0f0f0f-...&quot;
+}</code></pre>
+<p>Branch on <code>code</code>, not on <code>title</code> or <code>detail</code>. Quote <code>requestId</code> when you ask for help.</p>
+<div class="table-wrap"><table><thead><tr><th>Status</th><th>Code</th><th>Meaning</th><th>What to do</th></tr></thead><tbody><tr><td>400</td><td><code>VALIDATION_ERROR</code></td><td>A field is missing or malformed.</td><td>Read <code>errors[]</code> for the field and reason.</td></tr><tr><td>400</td><td><code>INVALID_IDEMPOTENCY_KEY</code></td><td>The key is not 8–128 allowed characters.</td><td>Use <code>A–Z a–z 0–9 . _ : -</code>.</td></tr><tr><td>401</td><td><code>UNAUTHORIZED</code></td><td>The API key is missing, wrong, revoked, or expired.</td><td>Create a new key.</td></tr><tr><td>401</td><td><code>INVALID_CODE</code></td><td>The user typed the wrong code.</td><td>Show the message; it includes tries left.</td></tr><tr><td>403</td><td><code>INSUFFICIENT_SCOPE</code></td><td>The key lacks a scope this route needs.</td><td>Create a key with that scope.</td></tr><tr><td>403</td><td><code>CLIENT_SUSPENDED</code></td><td>The tenant account is suspended.</td><td>Contact the operator.</td></tr><tr><td>404</td><td><code>VERIFICATION_NOT_FOUND</code></td><td>No such verification for this tenant.</td><td>Check the id.</td></tr><tr><td>404</td><td><code>API_KEY_NOT_FOUND</code></td><td>No such key for this tenant.</td><td>Refresh the list.</td></tr><tr><td>409</td><td><code>VERIFICATION_NOT_ACTIVE</code></td><td>The verification is already verified or invalidated.</td><td>Start a new one.</td></tr><tr><td>409</td><td><code>IDEMPOTENCY_KEY_REUSED</code></td><td>Same key, different body.</td><td>Use a new key for a new request.</td></tr><tr><td>409</td><td><code>IDEMPOTENCY_REQUEST_IN_PROGRESS</code></td><td>The first request is still running.</td><td>Retry after the <code>retry-after</code> header.</td></tr><tr><td>410</td><td><code>VERIFICATION_EXPIRED</code></td><td>The code lifetime passed.</td><td>Resend or generate a new code.</td></tr><tr><td>429</td><td><code>RATE_LIMITED</code></td><td>A limit was hit.</td><td>Wait for <code>retry-after</code> seconds.</td></tr><tr><td>429</td><td><code>TOO_MANY_ATTEMPTS</code></td><td>The user used every try.</td><td>Generate a new verification.</td></tr></tbody></table></div>
+<h2>Idempotency</h2>
+<p>Send an <code>Idempotency-Key</code> header on <code>generate</code> and <code>resend</code> when a retry must not create a second code.</p>
+<ul><li>Format: 8–128 characters from <code>A–Z a–z 0–9 . _ : -</code>.</li><li>Same key and same body within the TTL returns the original response.</li><li>Same key with a different body returns <code>409 IDEMPOTENCY_KEY_REUSED</code>.</li><li>The default TTL is 24 hours.</li></ul>
+<p>Example: use one key per signup attempt, such as <code>signup-&lt;userId&gt;-&lt;attemptId&gt;</code>.</p>
+<h2>Safety rules</h2>
+<ol><li><strong>Never put an API key in a public web page or mobile app.</strong> Anyone can read it. Call the OTP API from your backend, and let the backend hold the key.</li><li><strong>Use one key per environment.</strong> A leaked staging key should never open production.</li><li><strong>Set an expiry</strong> on keys you create for a short job.</li><li><strong>Revoke</strong> a key the moment it leaks. Revocation is immediate.</li><li><strong>Do not log codes.</strong> OTPaaS does not return them, and your application should not store them either.</li></ol>
+<p>The console is the one exception to rule 1: a person pastes their own key into their own browser tab, and it stays in <code>sessionStorage</code>.</p>
+<h2>Troubleshooting</h2>
+<p><strong>&quot;A valid API key is required.&quot;</strong> The key is wrong, revoked, expired, or was made with a different <code>API_KEY_PEPPER</code>. Create a new one on the server.</p>
+<p><strong>&quot;Not available for this key&quot; in the console.</strong> The key is missing the scope for that page. Sign in with a key that has it, or create one with the missing scope.</p>
+<p><strong>The user never gets the email.</strong> Open <strong>Deliveries</strong>. If the status is <code>DEAD</code>, read <code>lastError</code>. If it is <code>SENT</code>, ask the user to check spam, and check that the sending domain is verified with your email provider.</p>
+<p><strong>&quot;The code is incorrect. 0 attempts remaining.&quot;</strong> The verification is used up. Call <code>generate</code> again; do not keep trying.</p>
+<p><strong><code>410 VERIFICATION_EXPIRED</code>.</strong> The 5-minute window closed. Resend also fails once a verification has expired, so generate a new one.</p>
+<p><strong><code>429 RATE_LIMITED</code>.</strong> Wait for the number of seconds in <code>retry-after</code>. Per-recipient limits are the easiest to hit during testing; use different addresses.</p>
+<p><strong>The console signs me out by itself.</strong> Closing the tab clears <code>sessionStorage</code>. A <code>401</code> also signs you out, because the key stopped working.</p>
+<p><strong>Deliveries stay <code>PENDING</code> and no email arrives.</strong> The API is up but the worker is not running. Check <code>/health/ready</code> for Postgres and Redis, then start the worker with <code>node dist/worker.js</code>.</p>
+<h2>Where to go next</h2>
+<ul><li><code>/docs</code> — interactive API reference with request and response schemas.</li><li><code>docs/architecture.md</code> — how the modules and the delivery pipeline fit together.</li><li><code>docs/deployment.md</code> — configuration, migrations, and the runbook.</li><li><code>docs/split-deployment.md</code> — console on Vercel, API on Botkeep.</li></ul>
+    </main>
+    <footer class="doc-foot">
+      <span>OTPaaS · Email OTP as a service</span>
+      <a href="./">Console</a>
+    </footer>
+  </body>
+</html>

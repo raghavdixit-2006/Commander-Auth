@@ -30,6 +30,7 @@
     "ops:check:prod": "node dist/ops-check.js",
     "docker:build": "docker build -t otpaas:local .",
     "docker:build:staging": "docker build -t otpaas:staging .",
+    "docs:guide": "tsx scripts/build-guide.ts",
     "seed": "tsx scripts/seed-client.ts",
     "create-api-key": "tsx scripts/create-api-key.ts",
     "peek-outbox": "tsx scripts/peek-outbox.ts",

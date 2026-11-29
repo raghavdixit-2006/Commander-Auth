@@ -1,0 +1,295 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/**
+ * Builds the static console guide page from `docs/user-guide.md`.
+ *
+ * The console ships to Vercel as plain files, so the page cannot read the
+ * markdown at runtime. This script renders the small Markdown subset the guide
+ * uses into `public/dashboard/guide.html`, which is committed and served as a
+ * static asset. Run `pnpm docs:guide` after editing the guide.
+ */
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SOURCE = join(REPO_ROOT, 'docs', 'user-guide.md');
+const OUTPUT = join(REPO_ROOT, 'public', 'dashboard', 'guide.html');
+
+const BLOCK_START = /^(```|#{1,6}\s|\|)|^\s*---+\s*$|^\s*([-*]|\d+\.)\s+/;
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Inline spans: code, bold, and links. Code is swapped for a placeholder first
+ * so bold or link syntax inside a code span is never interpreted.
+ */
+function renderInline(value: string): string {
+  const codeSpans: string[] = [];
+  let text = escapeHtml(value);
+
+  text = text.replace(/`([^`]+)`/g, (_match, code: string) => {
+    codeSpans.push(code);
+    return `\uE000${codeSpans.length - 1}\uE000`;
+  });
+
+  text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, href: string) => {
+    // Only same-page, relative, and absolute web targets are safe here. The
+    // guide is trusted content, but a bad link should not become `javascript:`.
+    const target = /^(https?:\/\/|\/|#|\.{0,2}\/)/.test(href) ? href : '#';
+    return `<a href="${target}">${label}</a>`;
+  });
+
+  return text.replace(
+    /\uE000(\d+)\uE000/g,
+    (_match, index: string) => `<code>${codeSpans[Number(index)] ?? ''}</code>`,
+  );
+}
+
+function splitRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
+interface ListItemNode {
+  text: string;
+  children: ListNode[];
+}
+
+interface ListNode {
+  ordered: boolean;
+  items: ListItemNode[];
+}
+
+const LIST_ITEM = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
+
+/**
+ * Parses one list block, recursing into indented items. Indentation decides
+ * nesting, so an ordered step can carry a bullet list of options underneath.
+ */
+function parseList(
+  lines: string[],
+  start: number,
+  indent: number,
+): { node: ListNode; next: number } {
+  const first = LIST_ITEM.exec(lines[start] ?? '');
+  const node: ListNode = { ordered: /^\s*\d+\.\s+/.test(first?.[0] ?? ''), items: [] };
+  let index = start;
+
+  while (index < lines.length) {
+    const match = LIST_ITEM.exec(lines[index] ?? '');
+
+    if (!match) {
+      break;
+    }
+
+    const lineIndent = (match[1] ?? '').length;
+
+    // A shallower item belongs to a parent list; a deeper one is a child and
+    // is consumed after this item's text.
+    if (lineIndent !== indent) {
+      break;
+    }
+
+    let text = match[3] ?? '';
+    index += 1;
+
+    // A wrapped item continues on an indented line that is not a new block.
+    while (index < lines.length) {
+      const next = lines[index] ?? '';
+
+      if (next.trim() === '' || BLOCK_START.test(next) || !/^\s{2,}\S/.test(next)) {
+        break;
+      }
+
+      text += ` ${next.trim()}`;
+      index += 1;
+    }
+
+    const item: ListItemNode = { text, children: [] };
+
+    while (index < lines.length) {
+      const nested = LIST_ITEM.exec(lines[index] ?? '');
+
+      if (!nested) {
+        break;
+      }
+
+      const nestedIndent = (nested[1] ?? '').length;
+
+      if (nestedIndent <= indent) {
+        break;
+      }
+
+      const child = parseList(lines, index, nestedIndent);
+      item.children.push(child.node);
+      index = child.next;
+    }
+
+    node.items.push(item);
+  }
+
+  return { node, next: index };
+}
+
+function renderList(node: ListNode): string {
+  const tag = node.ordered ? 'ol' : 'ul';
+  const items = node.items
+    .map((item) => {
+      const children = item.children.map(renderList).join('');
+      return `<li>${renderInline(item.text)}${children}</li>`;
+    })
+    .join('');
+
+  return `<${tag}>${items}</${tag}>`;
+}
+
+export function renderMarkdown(markdown: string): string {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const output: string[] = [];
+  let index = 0;
+
+  while (index < lines.length) {
+    const line = lines[index] ?? '';
+
+    if (line.trim() === '') {
+      index += 1;
+      continue;
+    }
+
+    if (line.startsWith('```')) {
+      const language = line.slice(3).trim();
+      const body: string[] = [];
+      index += 1;
+
+      while (index < lines.length && !(lines[index] ?? '').startsWith('```')) {
+        body.push(lines[index] ?? '');
+        index += 1;
+      }
+
+      // Skip the closing fence even if the file ends without one.
+      index += 1;
+
+      const label = language === '' ? '' : ` class="language-${escapeHtml(language)}"`;
+      output.push(`<pre><code${label}>${escapeHtml(body.join('\n'))}</code></pre>`);
+      continue;
+    }
+
+    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+
+    if (heading) {
+      const level = (heading[1] ?? '#').length;
+      output.push(`<h${level}>${renderInline(heading[2] ?? '')}</h${level}>`);
+      index += 1;
+      continue;
+    }
+
+    if (/^\s*---+\s*$/.test(line)) {
+      output.push('<hr>');
+      index += 1;
+      continue;
+    }
+
+    if (line.startsWith('|')) {
+      const rows: string[][] = [];
+
+      while (index < lines.length && (lines[index] ?? '').startsWith('|')) {
+        rows.push(splitRow(lines[index] ?? ''));
+        index += 1;
+      }
+
+      // Row 0 is the header, row 1 is the `| --- |` separator.
+      const [header = [], , ...body] = rows;
+      const head = header.map((cell) => `<th>${renderInline(cell)}</th>`).join('');
+      const bodyRows = body
+        .map((row) => `<tr>${row.map((cell) => `<td>${renderInline(cell)}</td>`).join('')}</tr>`)
+        .join('');
+
+      output.push(
+        `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table></div>`,
+      );
+      continue;
+    }
+
+    if (LIST_ITEM.test(line)) {
+      const indent = (/^\s*/.exec(line)?.[0] ?? '').length;
+      const list = parseList(lines, index, indent);
+
+      output.push(renderList(list.node));
+      index = list.next;
+      continue;
+    }
+
+    const paragraph: string[] = [line.trim()];
+    index += 1;
+
+    while (index < lines.length) {
+      const next = lines[index] ?? '';
+
+      if (next.trim() === '' || BLOCK_START.test(next)) {
+        break;
+      }
+
+      paragraph.push(next.trim());
+      index += 1;
+    }
+
+    output.push(`<p>${renderInline(paragraph.join(' '))}</p>`);
+  }
+
+  return output.join('\n');
+}
+
+export function renderPage(body: string): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>OTPaaS · User guide</title>
+    <link rel="stylesheet" href="guide.css" />
+  </head>
+  <body>
+    <header class="doc-top">
+      <a class="doc-brand" href="./">
+        <span class="doc-mark" aria-hidden="true"></span>
+        <span class="doc-wordmark">OTPaaS</span>
+      </a>
+      <a class="doc-back" href="./">Back to console</a>
+    </header>
+    <main class="doc">
+${body}
+    </main>
+    <footer class="doc-foot">
+      <span>OTPaaS · Email OTP as a service</span>
+      <a href="./">Console</a>
+    </footer>
+  </body>
+</html>
+`;
+}
+
+export async function buildGuide(): Promise<string> {
+  const markdown = await readFile(SOURCE, 'utf8');
+  const html = renderPage(renderMarkdown(markdown));
+  await writeFile(OUTPUT, html, 'utf8');
+  return html;
+}
+
+const entry = process.argv[1];
+
+if (entry !== undefined && resolve(entry) === fileURLToPath(import.meta.url)) {
+  await buildGuide();
+  console.log(`wrote ${OUTPUT}`);
+}

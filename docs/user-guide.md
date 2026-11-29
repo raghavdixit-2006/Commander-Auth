@@ -492,7 +492,7 @@ and Redis, then start the worker with `node dist/worker.js`.
 
 ## Where to go next
 
-- [Architecture](architecture.md) — how the modules and the delivery pipeline fit together.
-- [Deployment](deployment.md) — configuration, migrations, and the runbook.
-- [Split deployment](split-deployment.md) — console on Vercel, API on Botkeep.
 - `/docs` — interactive API reference with request and response schemas.
+- `docs/architecture.md` — how the modules and the delivery pipeline fit together.
+- `docs/deployment.md` — configuration, migrations, and the runbook.
+- `docs/split-deployment.md` — console on Vercel, API on Botkeep.

@@ -24,3 +24,19 @@ must also reach the API.
 
 `vercel.json` allows `connect-src https:` so any HTTPS backend works before the
 domain is fixed. Tighten it to the exact API origin once you know it.
+
+## User guide
+
+`guide.html` and `guide.css` render the end-user guide at `/guide` (Vercel
+`cleanUrls`) and at `/dashboard/guide` when the API serves this folder.
+
+`guide.html` is generated; do not edit it by hand. Change `docs/user-guide.md`
+at the repository root, then run:
+
+```powershell
+pnpm docs:guide
+```
+
+Commit both the markdown and the regenerated `guide.html`. Vercel serves only
+this folder, so it cannot read the markdown at runtime. `test/guide.test.ts`
+fails if the two drift apart.
