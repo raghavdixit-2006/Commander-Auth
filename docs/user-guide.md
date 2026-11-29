@@ -3,8 +3,8 @@
 This guide takes you from an empty screen to a working email OTP flow. It has
 two parts:
 
-- **Part A — the console.** Click through usage, verifications, deliveries, keys,
-  and branding.
+- **Part A — the console.** Create an account, switch organizations, make
+  projects and keys, then watch usage, verifications, deliveries, and branding.
 - **Part B — the API.** Send and check codes from your own application.
 
 You do not need both. If you only use the console, stop after Part A.
@@ -25,8 +25,12 @@ Three rules matter from the start:
 
 | Word            | Meaning                                                                           |
 | --------------- | --------------------------------------------------------------------------------- |
-| Tenant / client | Your company's account. Every key and every record belongs to one tenant.         |
-| API key         | The secret your code sends to prove which tenant it is.                           |
+| Account / user  | A person who signs in with an email and password.                                 |
+| Organization    | Your company's workspace. Every project, key, and record belongs to one.          |
+| Project         | A group of keys for one app or environment, with its own allowed browser origins. |
+| Tenant / client | The internal name for an organization. The API uses it in a few places.           |
+| Role            | What a person may do in an organization: `OWNER`, `ADMIN`, or `MEMBER`.           |
+| API key         | The secret your code sends to prove which organization it is.                     |
 | Verification    | One "send this code and check it" job. It has an id and a status.                 |
 | Delivery        | One attempt to email a code. A verification can have more than one after resends. |
 | Scope           | A permission carried by an API key, such as `otp:write`.                          |
@@ -34,78 +38,107 @@ Three rules matter from the start:
 
 ## Quick start
 
-1. Get an API key (Step A1).
-2. Open the console and sign in with the key (Step A2).
-3. Call `POST /v1/otp/generate` with a user's email (Step B1).
-4. Read the six-digit code from that inbox.
-5. Call `POST /v1/otp/verify` with the verification id and the code (Step B2).
+1. Create an account at `/signup`. You become the owner of your first
+   organization and get a starter project called **Default**.
+2. Open the console and sign in with that email and password.
+3. Create a project for the app you are building, or use **Default**.
+4. Create an API key inside that project and copy it.
+5. Call `POST /v1/otp/generate` with a user's email (Step B1).
+6. Read the six-digit code from that inbox.
+7. Call `POST /v1/otp/verify` with the verification id and the code (Step B2).
 
 ---
 
 ## Part A — the console
 
-### Step A1. Get an API key
+### Step A1. Create an account
 
-A key is **created**, never looked up. The full value is shown once and only a
-hash is stored.
+Open `/signup` on the API host, for example `http://127.0.0.1:8080/signup`.
 
-Ask the person who runs your server to run:
+1. Enter your name, organization name, work email, and a password of at least
+   10 characters.
+2. Click **Create account**.
+
+The server creates four things in one step:
+
+- a user with your email and a scrypt password hash;
+- an organization owned by you;
+- a **Default** project, so the console is usable immediately;
+- a 30-day session cookie.
+
+The email must be unique among users. The organization's contact email is also
+unique; when you create a second organization with the same address, the server
+adds a plus tag such as `you+1a2b3c@company.com`.
+
+Public sign-up can be turned off with `CONSOLE_SIGNUP_ENABLED=false`.
+
+#### Existing tenants
+
+An organization created with `pnpm create-client` has no console login. Give it
+one:
 
 ```powershell
-pnpm create-api-key -- --email admin@acme.test --label "console"
+pnpm create-user -- --email you@company.com --password "at least 10 characters" --client admin@acme.test --role OWNER
 ```
 
-Options:
-
-| Option          | Meaning                                     | Default    |
-| --------------- | ------------------------------------------- | ---------- |
-| `--email`       | The tenant that owns the key. Required.     | —          |
-| `--label`       | A name you will recognise later.            | none       |
-| `--scopes`      | Comma-separated permissions.                | all scopes |
-| `--environment` | `live` or `test`.                           | `live`     |
-| `--expires`     | ISO date after which the key stops working. | never      |
-
-The key needs a tenant that already exists. `pnpm seed` creates only
-`admin@acme.test`. To add another tenant, run:
-
-```powershell
-pnpm create-client -- --email you@company.com --company "Your Company"
-```
-
-Options:
-
-| Option           | Meaning                                     | Default      |
-| ---------------- | ------------------------------------------- | ------------ |
-| `--email`        | Login email for the tenant. Required.       | —            |
-| `--company`      | Company name shown to the tenant.           | —            |
-| `--display-name` | Name used in OTP emails.                    | company name |
-| `--brand-color`  | Email accent colour, for example `#2563EB`. | none         |
-
-Then create a key for that email with `pnpm create-api-key`.
-
-The key looks like this:
-
-```
-otpaas_live_c7d176b13cd9f4e3_bf69b56afa5eaf30…
-```
-
-Copy it somewhere safe. You cannot see it again.
+| Option         | Meaning                           | Default           |
+| -------------- | --------------------------------- | ----------------- |
+| `--email`      | Sign-in email. Required.          | —                 |
+| `--password`   | At least 10 characters. Required. | —                 |
+| `--name`       | Display name.                     | part before the @ |
+| `--client`     | Organization contact email or id. | matches `--email` |
+| `--role`       | `OWNER`, `ADMIN`, or `MEMBER`.    | `OWNER`           |
+| `--no-project` | Skip creating a starter project.  | off               |
 
 ### Step A2. Sign in
 
-1. Open the console:
-   - Self-hosted: `http://127.0.0.1:8080/dashboard/`
-   - Hosted: your Vercel URL.
-2. Paste the key into **API key**. Use **Show** if you want to check it.
-3. Click **Connect**.
+1. Open `/login`, or `/dashboard/`.
+2. Enter your email and password.
+3. Click **Sign in**.
 
-The key is kept in `sessionStorage` for that browser tab. Closing the tab signs
-you out. No cookies are used.
+The session is an httpOnly cookie named `otpaas_session`. JavaScript cannot read
+it, and it lasts 30 days by default (`SESSION_TTL_DAYS`). The cookie belongs to
+the API host, so a console hosted on another domain must send people there to
+sign in.
 
-If the key is rejected, the console clears it and asks again. That means the key
-is wrong, revoked, expired, or was created with a different `API_KEY_PEPPER`.
+If you still have an API key from an older deployment, open **Use an API key
+instead** and paste it. Key sessions stay in `sessionStorage` for that tab and
+never become a cookie.
 
-### Step A3. Overview
+Sign out from the sidebar. That deletes the session on the server and clears the
+cookie.
+
+### Step A3. Organizations and projects
+
+The sidebar shows the active organization. A person can belong to several:
+
+- **Switch** with the dropdown under the organization name.
+- **Create** another organization with the **+** button. You become its owner,
+  and the console switches to it.
+- The first organization uses your email as its contact address. Later ones use
+  a plus-tagged address, because contact emails must be unique.
+
+A **project** groups API keys for one app or environment. Every organization
+starts with **Default**.
+
+Open **Projects** to see the list. Each row shows:
+
+- the project name;
+- the browser origins allowed to use its keys;
+- when it was created.
+
+Click **New project**, give it a name, and list allowed origins one per line,
+such as `https://app.example.com`. Leave the list empty to allow any origin.
+
+Roles decide who can change projects:
+
+| Role     | Can do                                                               |
+| -------- | -------------------------------------------------------------------- |
+| `OWNER`  | Everything, including deleting projects and managing the team later. |
+| `ADMIN`  | Everything an owner can do with projects and keys.                   |
+| `MEMBER` | Send and read codes, read usage. Cannot create projects or keys.     |
+
+### Step A4. Overview
 
 The Overview shows the health of your flow for the last 7, 30, or 90 days.
 
@@ -118,7 +151,7 @@ The Overview shows the health of your flow for the last 7, 30, or 90 days.
 
 If email failures are above zero, a notice links you to the Deliveries page.
 
-### Step A4. Verifications
+### Step A5. Verifications
 
 This page lists every verification, newest first.
 
@@ -137,7 +170,7 @@ A verification moves through these states:
 | `EXPIRED`     | The time limit passed before the user typed the code.                 |
 | `INVALIDATED` | Too many wrong attempts, or the code was replaced and then abandoned. |
 
-### Step A5. Deliveries
+### Step A6. Deliveries
 
 This page lists every email attempt.
 
@@ -151,24 +184,56 @@ This page lists every email attempt.
 
 Use this page when a user says "I never got the email". Check `lastError` first.
 
-### Step A6. API keys
+### Step A7. API keys
 
 1. Click **Create key**.
 2. Fill in a **label** such as "Production server" or "Staging worker".
-3. Choose **Live** or **Test**.
-4. Tick the **scopes** the key needs. All are ticked by default.
-5. Choose an **expiry**: never, 30 days, 90 days, or 1 year.
-6. Click **Create key** and copy the secret immediately.
+3. Choose the **project** that will use the key. **Default** is preselected, and
+   **No project (organization-wide)** keeps the old tenant-wide behaviour.
+4. Choose **Live** or **Test**.
+5. Tick the **scopes** the key needs. All are ticked by default.
+6. Choose an **expiry**: never, 30 days, 90 days, or 1 year.
+7. Click **Create key** and copy the secret immediately.
+
+The key looks like this:
+
+```
+otpaas_live_c7d176b13cd9f4e3_bf69b56afa5eaf30…
+```
+
+Copy it somewhere safe. You cannot see it again.
 
 Rules to know:
 
-- A new key can only hold scopes that the key you are signed in with already has.
+- A session can only grant scopes its role has. `OWNER` and `ADMIN` can grant
+  everything; `MEMBER` cannot manage keys at all.
 - **Revoke** stops a key immediately. Revoked keys stay in the list so you can
   see what happened.
 - Create one key per server or environment, so you can revoke one without
   breaking the others.
+- Deleting a project does not revoke its keys. They keep working until you
+  revoke them.
 
-### Step A7. Branding
+#### Server-side tenant management
+
+An operator can still create tenants and keys from a shell:
+
+```powershell
+pnpm create-client -- --email you@company.com --company "Your Company"
+pnpm create-api-key -- --email you@company.com --label "production server"
+```
+
+`create-api-key` options:
+
+| Option          | Meaning                                       | Default    |
+| --------------- | --------------------------------------------- | ---------- |
+| `--email`       | The organization that owns the key. Required. | —          |
+| `--label`       | A name you will recognise later.              | none       |
+| `--scopes`      | Comma-separated permissions.                  | all scopes |
+| `--environment` | `live` or `test`.                             | `live`     |
+| `--expires`     | ISO date after which the key stops working.   | never      |
+
+### Step A8. Branding
 
 This page changes how your OTP email looks.
 
@@ -414,6 +479,19 @@ The console reads your profile with `client:read`. Without it you can still sign
 in, but the tenant name stays blank. Each page then needs its own scope; a
 missing scope shows "Not available for this key" instead of data.
 
+A signed-in person does not hold an API key, so the console grants scopes from
+their role instead:
+
+| Role     | Scopes granted                                        |
+| -------- | ----------------------------------------------------- |
+| `OWNER`  | All six.                                              |
+| `ADMIN`  | All six.                                              |
+| `MEMBER` | `otp:write`, `otp:read`, `usage:read`, `client:read`. |
+
+A key created from a session can only carry scopes that session already has.
+`MEMBER` cannot reach the key routes at all, so the API returns `403
+INSUFFICIENT_SCOPE` before any scope is checked.
+
 ## Limits and defaults
 
 | Setting                  | Default       | Environment variable               |
@@ -448,22 +526,31 @@ Every error is an RFC 9457 problem document:
 Branch on `code`, not on `title` or `detail`. Quote `requestId` when you ask for
 help.
 
-| Status | Code                              | Meaning                                              | What to do                                |
-| ------ | --------------------------------- | ---------------------------------------------------- | ----------------------------------------- |
-| 400    | `VALIDATION_ERROR`                | A field is missing or malformed.                     | Read `errors[]` for the field and reason. |
-| 400    | `INVALID_IDEMPOTENCY_KEY`         | The key is not 8–128 allowed characters.             | Use `A–Z a–z 0–9 . _ : -`.                |
-| 401    | `UNAUTHORIZED`                    | The API key is missing, wrong, revoked, or expired.  | Create a new key.                         |
-| 401    | `INVALID_CODE`                    | The user typed the wrong code.                       | Show the message; it includes tries left. |
-| 403    | `INSUFFICIENT_SCOPE`              | The key lacks a scope this route needs.              | Create a key with that scope.             |
-| 403    | `CLIENT_SUSPENDED`                | The tenant account is suspended.                     | Contact the operator.                     |
-| 404    | `VERIFICATION_NOT_FOUND`          | No such verification for this tenant.                | Check the id.                             |
-| 404    | `API_KEY_NOT_FOUND`               | No such key for this tenant.                         | Refresh the list.                         |
-| 409    | `VERIFICATION_NOT_ACTIVE`         | The verification is already verified or invalidated. | Start a new one.                          |
-| 409    | `IDEMPOTENCY_KEY_REUSED`          | Same key, different body.                            | Use a new key for a new request.          |
-| 409    | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | The first request is still running.                  | Retry after the `retry-after` header.     |
-| 410    | `VERIFICATION_EXPIRED`            | The code lifetime passed.                            | Resend or generate a new code.            |
-| 429    | `RATE_LIMITED`                    | A limit was hit.                                     | Wait for `retry-after` seconds.           |
-| 429    | `TOO_MANY_ATTEMPTS`               | The user used every try.                             | Generate a new verification.              |
+| Status | Code                              | Meaning                                               | What to do                                 |
+| ------ | --------------------------------- | ----------------------------------------------------- | ------------------------------------------ |
+| 400    | `VALIDATION_ERROR`                | A field is missing or malformed.                      | Read `errors[]` for the field and reason.  |
+| 400    | `INVALID_IDEMPOTENCY_KEY`         | The key is not 8–128 allowed characters.              | Use `A–Z a–z 0–9 . _ : -`.                 |
+| 401    | `UNAUTHORIZED`                    | No valid API key or console session on the request.   | Send a key, or sign in again.              |
+| 401    | `INVALID_CREDENTIALS`             | The email or password is wrong.                       | Try again; both are checked the same way.  |
+| 401    | `INVALID_CODE`                    | The user typed the wrong code.                        | Show the message; it includes tries left.  |
+| 403    | `INSUFFICIENT_SCOPE`              | The key or role lacks a scope this route needs.       | Use a key or role that has that scope.     |
+| 403    | `CLIENT_SUSPENDED`                | The tenant account is suspended.                      | Contact the operator.                      |
+| 403    | `INVALID_ORIGIN`                  | A cookie request came from an untrusted `Origin`.     | Use the console on the API host.           |
+| 403    | `NO_ORGANIZATION`                 | The account belongs to no organization.               | Create one, or ask an owner to invite you. |
+| 403    | `SIGNUP_DISABLED`                 | Public sign-up is turned off on this server.          | Ask the operator for an account.           |
+| 404    | `VERIFICATION_NOT_FOUND`          | No such verification for this tenant.                 | Check the id.                              |
+| 404    | `API_KEY_NOT_FOUND`               | No such key for this tenant.                          | Refresh the list.                          |
+| 404    | `ORGANIZATION_NOT_FOUND`          | The account is not a member of that organization.     | Refresh the organization list.             |
+| 404    | `PROJECT_NOT_FOUND`               | No such project for this organization.                | Refresh the project list.                  |
+| 409    | `VERIFICATION_NOT_ACTIVE`         | The verification is already verified or invalidated.  | Start a new one.                           |
+| 409    | `EMAIL_TAKEN`                     | A user with that email already exists.                | Sign in instead, or use another address.   |
+| 409    | `ORGANIZATION_EMAIL_TAKEN`        | That organization contact email is already in use.    | Use another address for the organization.  |
+| 409    | `PROJECT_ALREADY_EXISTS`          | A project with that name exists in this organization. | Pick another name.                         |
+| 409    | `IDEMPOTENCY_KEY_REUSED`          | Same key, different body.                             | Use a new key for a new request.           |
+| 409    | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | The first request is still running.                   | Retry after the `retry-after` header.      |
+| 410    | `VERIFICATION_EXPIRED`            | The code lifetime passed.                             | Resend or generate a new code.             |
+| 429    | `RATE_LIMITED`                    | A limit was hit.                                      | Wait for `retry-after` seconds.            |
+| 429    | `TOO_MANY_ATTEMPTS`               | The user used every try.                              | Generate a new verification.               |
 
 ## Idempotency
 
@@ -487,15 +574,34 @@ Example: use one key per signup attempt, such as `signup-<userId>-<attemptId>`.
 4. **Revoke** a key the moment it leaks. Revocation is immediate.
 5. **Do not log codes.** OTPaaS does not return them, and your application
    should not store them either.
+6. **Treat a session like a password.** The `otpaas_session` cookie signs a
+   person in to every organization they belong to. Do not copy it between
+   browsers, and sign out on shared machines.
 
 The console is the one exception to rule 1: a person pastes their own key into
-their own browser tab, and it stays in `sessionStorage`.
+their own browser tab, and it stays in `sessionStorage`. Console requests made
+with the cookie are checked against `CONSOLE_ALLOWED_ORIGINS`; a request from
+any other origin gets `403 INVALID_ORIGIN`. Requests that carry an API key are
+not origin-checked, because a browser never holds one by default.
 
 ## Troubleshooting
 
 **"A valid API key is required."**
 The key is wrong, revoked, expired, or was made with a different
 `API_KEY_PEPPER`. Create a new one on the server.
+
+**"Sign in to the console to continue."**
+There is no session cookie, or it expired. Sign in at `/login`. A console on a
+different domain cannot share the cookie; it must send people to the API host.
+
+**"This request came from an untrusted origin."**
+The console is open on a host that is not listed in `CONSOLE_ALLOWED_ORIGINS`.
+Add the exact scheme and host, such as `https://console.example.com`, and
+restart the API.
+
+**"A user with this email already exists."**
+Sign in instead. If you forgot the password, there is no reset flow yet; an
+operator can create a new user or change the stored hash.
 
 **"Not available for this key" in the console.**
 The key is missing the scope for that page. Sign in with a key that has it, or
@@ -515,11 +621,13 @@ generate a new one.
 
 **`429 RATE_LIMITED`.**
 Wait for the number of seconds in `retry-after`. Per-recipient limits are the
-easiest to hit during testing; use different addresses.
+easiest to hit during testing; use different addresses. Sign-in has its own
+limits: 10 tries per email and 50 per IP in 15 minutes.
 
 **The console signs me out by itself.**
-Closing the tab clears `sessionStorage`. A `401` also signs you out, because the
-key stopped working.
+The session cookie expired or was deleted, or a request returned `401`. Sign in
+again. A key session is different: it lives in `sessionStorage`, so closing the
+tab clears it.
 
 **Deliveries stay `PENDING` and no email arrives.**
 The API is up but the worker is not running. Check `/health/ready` for Postgres

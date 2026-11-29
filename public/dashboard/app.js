@@ -2,12 +2,16 @@
  * OTPaaS tenant console.
  *
  * A dependency-free ES module. Everything is rendered from data returned by the
- * API, and every interpolated value goes through `esc`. The API key lives in
- * sessionStorage and is sent as a bearer token; no cookies are used.
+ * API, and every interpolated value goes through `esc`.
+ *
+ * Two ways in, one shell:
+ *   - a signed-in browser session, an httpOnly cookie that scripts cannot read;
+ *   - a pasted API key, kept in sessionStorage and sent as a bearer token.
  *
  * `window.OTPAAS_API_BASE` is written by config.js. It is empty when the API
  * serves the console, and an absolute origin when the console is hosted
- * separately (for example on Vercel).
+ * separately (for example on Vercel). Cookies only travel same-origin, so a
+ * split deployment must send people to the API origin to sign in.
  */
 
 const KEY_STORAGE = 'otpaas.console.key';
@@ -16,12 +20,13 @@ const PAGE_SIZE = 20;
 
 const API_BASE = (window.OTPAAS_API_BASE ?? '').trim().replace(/\/+$/, '');
 
-const ROUTES = new Set(['overview', 'verifications', 'deliveries', 'keys', 'branding']);
+const ROUTES = new Set(['overview', 'verifications', 'deliveries', 'projects', 'keys', 'branding']);
 
 const PAGE_META = {
   overview: { eyebrow: 'Monitor', title: 'Overview', document: 'Overview' },
   verifications: { eyebrow: 'Monitor', title: 'Verifications', document: 'Verifications' },
   deliveries: { eyebrow: 'Monitor', title: 'Deliveries', document: 'Deliveries' },
+  projects: { eyebrow: 'Configure', title: 'Projects', document: 'Projects' },
   keys: { eyebrow: 'Configure', title: 'API keys', document: 'API keys' },
   branding: { eyebrow: 'Configure', title: 'Branding', document: 'Branding' },
 };
@@ -44,8 +49,14 @@ const VERIFICATION_FILTERS = [
 ];
 
 const state = {
+  // 'session' when a cookie is present, 'key' when a pasted key is in use.
+  mode: '',
   key: '',
+  user: null,
+  organization: null,
+  organizations: [],
   profile: null,
+  role: null,
   route: 'overview',
   range: 30,
   verificationStatus: '',
@@ -53,6 +64,7 @@ const state = {
   verificationCursor: null,
   deliveries: [],
   deliveryCursor: null,
+  projects: null,
   keys: null,
   caller: null,
   newKey: null,
@@ -69,12 +81,19 @@ let renderToken = 0;
 const bootEl = document.getElementById('boot');
 const authEl = document.getElementById('auth');
 const shellEl = document.getElementById('shell');
+const sessionForm = document.getElementById('sessionForm');
+const loginEmailInput = document.getElementById('loginEmail');
+const loginPasswordInput = document.getElementById('loginPassword');
+const sessionError = document.getElementById('sessionError');
+const sessionSubmit = document.getElementById('sessionSubmit');
 const authForm = document.getElementById('authForm');
 const apiKeyInput = document.getElementById('apiKey');
 const authError = document.getElementById('authError');
 const authSubmit = document.getElementById('authSubmit');
 const toggleKeyButton = document.getElementById('toggleKey');
 const signOutButton = document.getElementById('signOut');
+const orgSelect = document.getElementById('orgSelect');
+const orgAddButton = document.getElementById('orgAdd');
 const viewEl = document.getElementById('view');
 const actionsEl = document.getElementById('pageActions');
 const pageTitleEl = document.getElementById('pageTitle');
@@ -225,6 +244,10 @@ function icon(name, className = 'icon') {
     chart: '<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-5 3 3 4-6"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     arrow: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+    folder:
+      '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/>',
+    building:
+      '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M8 7h4"/><path d="M8 11h4"/><path d="M8 15h4"/><path d="M2 21h20"/>',
   };
 
   return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? ''}</svg>`;
@@ -290,8 +313,14 @@ class ApiError extends Error {
 }
 
 async function api(path, options = {}) {
-  const headers = { authorization: `Bearer ${state.key}` };
-  const init = { method: options.method ?? 'GET', headers };
+  const headers = {};
+  const init = { method: options.method ?? 'GET', headers, credentials: 'same-origin' };
+
+  // In session mode the cookie is the credential; sending a stale bearer token
+  // would make the guard prefer it and fail.
+  if (state.key) {
+    headers.authorization = `Bearer ${state.key}`;
+  }
 
   if (options.body !== undefined) {
     headers['content-type'] = 'application/json';
@@ -314,11 +343,19 @@ async function api(path, options = {}) {
     throw new ApiError(
       response.status,
       payload?.code ?? 'REQUEST_FAILED',
-      payload?.detail ?? payload?.message ?? `The request failed (${response.status}).`,
+      describeError(payload, `The request failed (${response.status}).`),
     );
   }
 
   return payload;
+}
+
+function describeError(payload, fallback) {
+  if (payload && Array.isArray(payload.errors) && payload.errors.length > 0) {
+    return payload.errors.map((issue) => issue.message).join(' ');
+  }
+
+  return payload?.detail || payload?.message || fallback;
 }
 
 // ---------------------------------------------------------------------------
@@ -326,8 +363,11 @@ async function api(path, options = {}) {
 // ---------------------------------------------------------------------------
 
 function setAuthBusy(busy) {
+  sessionSubmit.disabled = busy;
+  sessionSubmit.textContent = busy ? 'Signing in…' : 'Sign in';
+
   authSubmit.disabled = busy;
-  authSubmit.textContent = busy ? 'Connecting…' : 'Connect';
+  authSubmit.textContent = busy ? 'Connecting…' : 'Connect with a key';
 }
 
 function showAuthError(message) {
@@ -335,11 +375,16 @@ function showAuthError(message) {
   authError.hidden = !message;
 }
 
+function showSessionError(message) {
+  sessionError.textContent = message;
+  sessionError.hidden = !message;
+}
+
 function showAuth() {
   bootEl.hidden = true;
   shellEl.hidden = true;
   authEl.hidden = false;
-  window.setTimeout(() => apiKeyInput.focus(), 30);
+  window.setTimeout(() => loginEmailInput?.focus(), 30);
 }
 
 function showShell() {
@@ -348,29 +393,92 @@ function showShell() {
   shellEl.hidden = false;
 }
 
-function signOut(message) {
+function resetState() {
+  state.mode = '';
   state.key = '';
+  state.user = null;
+  state.organization = null;
+  state.organizations = [];
   state.profile = null;
+  state.role = null;
+  state.projects = null;
   state.keys = null;
   state.caller = null;
   state.newKey = null;
   state.verifications = [];
+  state.verificationCursor = null;
   state.deliveries = [];
+  state.deliveryCursor = null;
   state.series = null;
+}
+
+function signOut(message) {
+  const wasSession = state.mode === 'session';
+
+  resetState();
   sessionStorage.removeItem(KEY_STORAGE);
   closeDialog();
+  renderOrgSelect();
   showAuth();
-  showAuthError(message ?? '');
+  showSessionError(message ?? '');
+  showAuthError('');
   apiKeyInput.value = '';
+
+  if (wasSession) {
+    // Best effort: the cookie is cleared server-side, but the local UI does not
+    // wait for it. A failed call still leaves the console signed out.
+    void fetch(`${API_BASE}/v1/console/auth/logout`, {
+      method: 'POST',
+      credentials: 'same-origin',
+    }).catch(() => {});
+  }
+}
+
+function renderOrgSelect() {
+  if (!orgSelect) {
+    return;
+  }
+
+  if (orgAddButton) {
+    orgAddButton.hidden = state.mode !== 'session';
+  }
+
+  const organizations = state.organizations;
+
+  if (state.mode !== 'session' || organizations.length < 2) {
+    orgSelect.hidden = true;
+    orgSelect.innerHTML = '';
+    return;
+  }
+
+  orgSelect.innerHTML = organizations
+    .map(
+      (organization) =>
+        `<option value="${esc(organization.id)}">${esc(organization.companyName)}</option>`,
+    )
+    .join('');
+  orgSelect.value = state.organization?.id ?? '';
+  orgSelect.hidden = false;
 }
 
 function setTenant() {
+  if (state.mode === 'session') {
+    const name = state.organization?.companyName || 'Your organization';
+
+    tenantNameEl.textContent = name;
+    tenantEmailEl.textContent = state.user?.email ?? ' ';
+    tenantAvatarEl.textContent = initials(name);
+    renderOrgSelect();
+    return;
+  }
+
   const profile = state.profile;
   const name = profile?.displayName || profile?.companyName || 'Your workspace';
 
   tenantNameEl.textContent = name;
   tenantEmailEl.textContent = profile?.email ?? ' ';
   tenantAvatarEl.textContent = initials(name);
+  renderOrgSelect();
 }
 
 function updateNav() {
@@ -476,12 +584,13 @@ const PAGES = {
   overview: renderOverview,
   verifications: renderVerifications,
   deliveries: renderDeliveries,
+  projects: renderProjects,
   keys: renderKeys,
   branding: renderBranding,
 };
 
 function navigate() {
-  if (!state.key) {
+  if (!state.mode) {
     return;
   }
 
@@ -497,7 +606,7 @@ function navigate() {
 }
 
 async function renderRoute() {
-  if (!state.key) {
+  if (!state.mode) {
     return;
   }
 
@@ -511,7 +620,11 @@ async function renderRoute() {
     }
 
     if (error instanceof ApiError && error.status === 401) {
-      signOut('Your API key was rejected. Sign in again.');
+      signOut(
+        state.mode === 'session'
+          ? 'Your session expired. Sign in again.'
+          : 'Your API key was rejected. Sign in again.',
+      );
       return;
     }
 
@@ -521,9 +634,9 @@ async function renderRoute() {
 
 function renderPageError(error) {
   const forbidden = error instanceof ApiError && error.status === 403;
-  const title = forbidden ? 'Not available for this key' : 'Could not load this page';
+  const title = forbidden ? 'Not available for this account' : 'Could not load this page';
   const message = forbidden
-    ? `This key is missing a scope this page needs. ${error.message}`
+    ? `This account is missing a scope this page needs. ${error.message}`
     : error.message || 'Something went wrong while loading the page.';
 
   setActions('');
@@ -1151,6 +1264,253 @@ function bindLoadMore(token, loader) {
 }
 
 // ---------------------------------------------------------------------------
+// Projects
+// ---------------------------------------------------------------------------
+
+/** Whether the signed-in caller may create or delete projects. */
+function canManageProjects() {
+  if (state.mode === 'session') {
+    return state.role === 'OWNER' || state.role === 'ADMIN';
+  }
+
+  // In key mode the console does not know the key's scopes until a page loads
+  // them; the API is the authority and answers 403 if the key cannot write.
+  return true;
+}
+
+async function loadProjects() {
+  if (state.projects) {
+    return state.projects;
+  }
+
+  const response = await api('/v1/projects');
+  state.projects = response.items;
+  return state.projects;
+}
+
+function projectName(id) {
+  if (!id) {
+    return 'Organization-wide';
+  }
+
+  return state.projects?.find((project) => project.id === id)?.name ?? 'Project';
+}
+
+function projectsActions() {
+  const create = canManageProjects()
+    ? `<button type="button" class="button primary" data-action="create-project">${icon('plus')} New project</button>`
+    : '';
+
+  return `
+    <button type="button" class="button" data-action="refresh">${icon('refresh')} Refresh</button>
+    ${create}`;
+}
+
+function projectsTable() {
+  const projects = state.projects ?? [];
+
+  if (projects.length === 0) {
+    return `
+      <div class="card empty">
+        <span class="empty-icon">${icon('folder')}</span>
+        <h3>No projects yet</h3>
+        <p>A project groups API keys for one app or environment, and lists the browser origins allowed to use them.</p>
+        ${
+          canManageProjects()
+            ? `<button type="button" class="button primary" data-action="create-project">${icon('plus')} New project</button>`
+            : ''
+        }
+      </div>`;
+  }
+
+  return `
+    <div class="card table-card">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Project</th>
+              <th>Allowed origins</th>
+              <th>Created</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${projects
+              .map(
+                (project) => `
+                  <tr>
+                    <td><span class="strong">${esc(project.name)}</span></td>
+                    <td>${
+                      project.allowedOrigins.length === 0
+                        ? '<span class="dim">Any origin</span>'
+                        : `<span class="chips">${project.allowedOrigins
+                            .slice(0, 2)
+                            .map((origin) => `<span class="chip">${esc(origin)}</span>`)
+                            .join('')}${
+                            project.allowedOrigins.length > 2
+                              ? `<span class="chip chip-more">+${project.allowedOrigins.length - 2}</span>`
+                              : ''
+                          }</span>`
+                    }</td>
+                    <td class="dim nowrap" title="${esc(formatFull(project.createdAt))}">${esc(formatDate(project.createdAt))}</td>
+                    <td class="row-actions">
+                      ${
+                        canManageProjects()
+                          ? `<button type="button" class="button small danger" data-delete-project="${esc(project.id)}" data-label="${esc(project.name)}">${icon('trash')} Delete</button>`
+                          : '<span class="dim">—</span>'
+                      }
+                    </td>
+                  </tr>`,
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <span>${projects.length} project${projects.length === 1 ? '' : 's'}</span>
+        <span class="dim">Keys keep working if their project is deleted.</span>
+      </div>
+    </div>`;
+}
+
+async function renderProjects(token) {
+  setActions(projectsActions());
+  viewEl.innerHTML = skeletonTable();
+
+  actionsEl
+    .querySelector('[data-action="refresh"]')
+    ?.addEventListener('click', () => renderRoute());
+  actionsEl
+    .querySelector('[data-action="create-project"]')
+    ?.addEventListener('click', () => openCreateProjectDialog());
+
+  // Always refetch: another tab may have added a project.
+  state.projects = null;
+  const response = await api('/v1/projects');
+
+  if (token !== renderToken) {
+    return;
+  }
+
+  state.projects = response.items;
+  viewEl.innerHTML = projectsTable();
+
+  viewEl
+    .querySelector('[data-action="create-project"]')
+    ?.addEventListener('click', () => openCreateProjectDialog());
+  viewEl.querySelectorAll('[data-delete-project]').forEach((button) => {
+    button.addEventListener('click', () => {
+      openDeleteProjectDialog(
+        button.dataset.deleteProject ?? '',
+        button.dataset.label ?? 'This project',
+      );
+    });
+  });
+}
+
+function openCreateProjectDialog() {
+  openDialog(`
+    <form id="createProjectForm" novalidate>
+      <div class="dialog-head">
+        <h2>New project</h2>
+        <p>A project groups keys for one app or environment. You can change it later.</p>
+      </div>
+      <div class="dialog-body">
+        <div class="field">
+          <label for="projectName">Name</label>
+          <input id="projectName" class="input" type="text" maxlength="80" placeholder="Production web app" autocomplete="off" />
+          <span class="hint">A name your team will recognise, for example “Staging API”.</span>
+        </div>
+
+        <div class="field">
+          <label for="projectOrigins">Allowed browser origins</label>
+          <textarea id="projectOrigins" class="input" rows="3" placeholder="https://app.example.com&#10;https://staging.example.com"></textarea>
+          <span class="hint">One origin per line, scheme and host only. Leave empty to allow any origin.</span>
+        </div>
+
+        <p class="field-error" data-dialog-error hidden></p>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="button" data-dialog="cancel">Cancel</button>
+        <button type="submit" class="button primary">Create project</button>
+      </div>
+    </form>`);
+
+  const form = dialogEl.querySelector('#createProjectForm');
+
+  form.querySelector('[data-dialog="cancel"]')?.addEventListener('click', closeDialog);
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+
+    const submit = form.querySelector('[type="submit"]');
+    const name = form.querySelector('#projectName').value.trim();
+    const origins = form
+      .querySelector('#projectOrigins')
+      .value.split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    if (!name) {
+      dialogError('Give the project a name.');
+      return;
+    }
+
+    submit.disabled = true;
+
+    try {
+      await api('/v1/projects', {
+        method: 'POST',
+        body: { name, allowedOrigins: origins },
+      });
+      state.projects = null;
+      closeDialog();
+      toast('Project created.', 'success');
+      renderRoute();
+    } catch (error) {
+      dialogError(error.message || 'Could not create the project.');
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+
+function openDeleteProjectDialog(id, label) {
+  openDialog(`
+    <div class="dialog-head">
+      <h2>Delete this project?</h2>
+      <p><strong>${esc(label)}</strong> will be removed. API keys issued for it keep working until you revoke them, but they will no longer be grouped.</p>
+    </div>
+    <div class="dialog-body">
+      <p class="field-error" data-dialog-error hidden></p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="button" data-dialog="cancel">Cancel</button>
+      <button type="button" class="button danger-solid" data-dialog="delete">Delete project</button>
+    </div>`);
+
+  dialogEl.querySelector('[data-dialog="cancel"]')?.addEventListener('click', closeDialog);
+
+  const remove = dialogEl.querySelector('[data-dialog="delete"]');
+
+  remove?.addEventListener('click', async () => {
+    remove.disabled = true;
+
+    try {
+      await api(`/v1/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      state.projects = null;
+      closeDialog();
+      toast('Project deleted.', 'success');
+      renderRoute();
+    } catch (error) {
+      remove.disabled = false;
+      dialogError(error.message || 'Could not delete the project.');
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
 // API keys
 // ---------------------------------------------------------------------------
 
@@ -1222,6 +1582,7 @@ function keysTable() {
           <thead>
             <tr>
               <th>Label</th>
+              <th>Project</th>
               <th>Environment</th>
               <th>Scopes</th>
               <th>Last used</th>
@@ -1244,6 +1605,7 @@ function keysTable() {
                       ${isCaller ? '<span class="chip chip-current">this key</span>' : ''}
                       <div class="mono dim">${esc(key.publicIdentifier)}</div>
                     </td>
+                    <td class="dim nowrap">${esc(projectName(key.projectId))}</td>
                     <td><span class="pill plain pill-neutral">${esc(key.environment)}</span></td>
                     <td>${scopeChips(key.scopes)}</td>
                     <td class="dim nowrap" title="${esc(formatFull(key.lastUsedAt))}">${esc(key.lastUsedAt ? relativeTime(key.lastUsedAt) : 'Never')}</td>
@@ -1282,6 +1644,10 @@ async function renderKeys(token) {
 
   const response = await api('/v1/api-keys');
 
+  // Project names are decoration on this page; a key without client:read
+  // still lists its keys.
+  await loadProjects().catch(() => null);
+
   if (token !== renderToken) {
     return;
   }
@@ -1316,21 +1682,37 @@ async function renderKeys(token) {
   });
 }
 
-function openCreateKeyDialog() {
+async function openCreateKeyDialog() {
   const grantable = API_SCOPES.filter((scope) => state.caller?.scopes?.includes(scope));
   const scopes = grantable.length > 0 ? grantable : API_SCOPES;
+  const projects = await loadProjects().catch(() => null);
+  const projectOptions = (projects ?? [])
+    .map(
+      (project, index) =>
+        `<option value="${esc(project.id)}"${index === 0 ? ' selected' : ''}>${esc(project.name)}</option>`,
+    )
+    .join('');
 
   openDialog(`
     <form id="createKeyForm" novalidate>
       <div class="dialog-head">
         <h2>Create an API key</h2>
-        <p>The secret is returned once. A new key can only hold scopes your current key already has.</p>
+        <p>The secret is returned once. A new key can only hold scopes your account already has.</p>
       </div>
       <div class="dialog-body">
         <div class="field">
           <label for="keyLabel">Label</label>
           <input id="keyLabel" class="input" type="text" maxlength="100" placeholder="Production server" autocomplete="off" />
           <span class="hint">A name you will recognise later, for example “Staging worker”.</span>
+        </div>
+
+        <div class="field">
+          <label for="keyProject">Project</label>
+          <select id="keyProject" class="select">
+            <option value="">No project (organization-wide)</option>
+            ${projectOptions}
+          </select>
+          <span class="hint">Attach the key to the app or environment that will use it.</span>
         </div>
 
         <div class="field">
@@ -1354,7 +1736,7 @@ function openCreateKeyDialog() {
               )
               .join('')}
           </div>
-          <span class="hint">Requested scopes must be a subset of the key you are signed in with.</span>
+          <span class="hint">Requested scopes must be a subset of what your account can grant.</span>
         </div>
 
         <div class="field">
@@ -1396,12 +1778,17 @@ function openCreateKeyDialog() {
 
     try {
       const label = form.querySelector('#keyLabel').value.trim();
+      const projectId = form.querySelector('#keyProject')?.value ?? '';
       const environment = form.querySelector('#keyEnv').value;
       const expiry = form.querySelector('#keyExpiry').value;
       const body = { scopes: selected, environment };
 
       if (label) {
         body.label = label;
+      }
+
+      if (projectId) {
+        body.projectId = projectId;
       }
 
       if (expiry !== 'never') {
@@ -1694,9 +2081,74 @@ toggleKeyButton.addEventListener('click', () => {
   toggleKeyButton.setAttribute('aria-label', visible ? 'Show API key' : 'Hide API key');
 });
 
+/**
+ * Loads the signed-in user and their organizations, then shows the shell.
+ * Throws when there is no session or the request fails.
+ */
+async function enterConsole() {
+  const view = await api('/v1/console/me');
+
+  state.mode = 'session';
+  state.key = '';
+  state.user = view.user;
+  state.organization = view.organization;
+  state.organizations = view.organizations ?? [];
+  state.role = view.role;
+  state.profile = null;
+  state.projects = null;
+  state.keys = null;
+  state.caller = null;
+  state.newKey = null;
+
+  showShell();
+  setTenant();
+
+  if (!ROUTES.has(currentRoute())) {
+    window.history.replaceState(null, '', '#overview');
+  }
+
+  navigate();
+}
+
+sessionForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  showSessionError('');
+  showAuthError('');
+
+  const email = loginEmailInput.value.trim();
+  const password = loginPasswordInput.value;
+
+  if (!email || !password) {
+    showSessionError('Enter your email and password.');
+    return;
+  }
+
+  setAuthBusy(true);
+  state.mode = 'session';
+  state.key = '';
+
+  try {
+    await api('/v1/console/auth/login', { method: 'POST', body: { email, password } });
+    sessionStorage.removeItem(KEY_STORAGE);
+    loginPasswordInput.value = '';
+    await enterConsole();
+    toast('Signed in.', 'success');
+  } catch (error) {
+    state.mode = '';
+    showSessionError(
+      error instanceof ApiError && error.status === 429
+        ? 'Too many attempts. Wait a few minutes, then try again.'
+        : error.message || 'Could not sign in.',
+    );
+  } finally {
+    setAuthBusy(false);
+  }
+});
+
 authForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   showAuthError('');
+  showSessionError('');
 
   const value = apiKeyInput.value.trim();
 
@@ -1706,7 +2158,13 @@ authForm.addEventListener('submit', async (event) => {
   }
 
   setAuthBusy(true);
+  state.mode = 'key';
   state.key = value;
+  state.user = null;
+  state.organization = null;
+  state.organizations = [];
+  state.role = null;
+  state.projects = null;
 
   try {
     const profile = await api('/v1/clients/me');
@@ -1734,10 +2192,12 @@ authForm.addEventListener('submit', async (event) => {
       navigate();
       toast('Connected. This key cannot read the tenant profile.', 'info');
     } else if (error instanceof ApiError && error.status === 401) {
+      state.mode = '';
       state.key = '';
       sessionStorage.removeItem(KEY_STORAGE);
       showAuthError('That API key was not accepted.');
     } else {
+      state.mode = '';
       state.key = '';
       sessionStorage.removeItem(KEY_STORAGE);
       showAuthError(error.message || 'Could not reach the API. Check that it is running.');
@@ -1747,8 +2207,105 @@ authForm.addEventListener('submit', async (event) => {
   }
 });
 
+orgSelect?.addEventListener('change', async () => {
+  const id = orgSelect.value;
+
+  if (!id || id === state.organization?.id) {
+    return;
+  }
+
+  orgSelect.disabled = true;
+
+  try {
+    await api(`/v1/console/organizations/${encodeURIComponent(id)}/switch`, {
+      method: 'POST',
+    });
+
+    state.organization = state.organizations.find((organization) => organization.id === id) ?? null;
+    state.projects = null;
+    state.keys = null;
+    state.caller = null;
+    state.newKey = null;
+    setTenant();
+    toast(`Switched to ${state.organization?.companyName ?? 'the organization'}.`, 'success');
+    renderRoute();
+  } catch (error) {
+    toast(error.message || 'Could not switch organizations.', 'error');
+    renderOrgSelect();
+  } finally {
+    orgSelect.disabled = false;
+  }
+});
+
+function openCreateOrganizationDialog() {
+  openDialog(`
+    <form id="createOrgForm" novalidate>
+      <div class="dialog-head">
+        <h2>New organization</h2>
+        <p>You become its owner. The console switches to it as soon as it is created.</p>
+      </div>
+      <div class="dialog-body">
+        <div class="field">
+          <label for="orgName">Organization name</label>
+          <input id="orgName" class="input" type="text" maxlength="200" placeholder="Acme Labs" autocomplete="organization" />
+          <span class="hint">Shown in the console and in the OTP email.</span>
+        </div>
+
+        <p class="field-error" data-dialog-error hidden></p>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="button" data-dialog="cancel">Cancel</button>
+        <button type="submit" class="button primary">Create organization</button>
+      </div>
+    </form>`);
+
+  const form = dialogEl.querySelector('#createOrgForm');
+
+  form.querySelector('[data-dialog="cancel"]')?.addEventListener('click', closeDialog);
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+
+    const submit = form.querySelector('[type="submit"]');
+    const companyName = form.querySelector('#orgName').value.trim();
+
+    if (!companyName) {
+      dialogError('Give the organization a name.');
+      return;
+    }
+
+    submit.disabled = true;
+
+    try {
+      const result = await api('/v1/console/organizations', {
+        method: 'POST',
+        body: { companyName },
+      });
+
+      state.organization = result.organization;
+      state.organizations = result.organizations;
+      state.projects = null;
+      state.keys = null;
+      state.caller = null;
+      state.newKey = null;
+      closeDialog();
+      setTenant();
+      toast(`Created ${result.organization.companyName}.`, 'success');
+      renderRoute();
+    } catch (error) {
+      dialogError(error.message || 'Could not create the organization.');
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+
+orgAddButton?.addEventListener('click', () => openCreateOrganizationDialog());
+
 signOutButton.addEventListener('click', () => {
-  signOut('Signed out. Paste a key to reconnect.');
+  signOut(
+    state.mode === 'session' ? 'Signed out.' : 'Signed out. Sign in, or paste a key to reconnect.',
+  );
 });
 
 dialogEl.addEventListener('click', (event) => {
@@ -1758,7 +2315,7 @@ dialogEl.addEventListener('click', (event) => {
 });
 
 window.addEventListener('hashchange', () => {
-  if (state.key) {
+  if (state.mode) {
     navigate();
   }
 });
@@ -1781,13 +2338,32 @@ window.addEventListener('resize', () => {
 });
 
 async function start() {
+  // A cookie is tried first. A signed-in browser should never be asked to paste
+  // a key just because an old key is still in sessionStorage.
+  let probeError = null;
+  state.mode = 'session';
+
+  try {
+    await enterConsole();
+    return;
+  } catch (error) {
+    probeError = error;
+    state.mode = '';
+  }
+
   const stored = sessionStorage.getItem(KEY_STORAGE);
 
   if (!stored) {
     showAuth();
+
+    if (!(probeError instanceof ApiError) || probeError.status !== 401) {
+      showSessionError(probeError?.message || 'Could not reach the API. Check that it is running.');
+    }
+
     return;
   }
 
+  state.mode = 'key';
   state.key = stored;
   bootEl.hidden = false;
 
@@ -1806,15 +2382,16 @@ async function start() {
       return;
     }
 
+    state.mode = '';
     state.key = '';
     sessionStorage.removeItem(KEY_STORAGE);
+    showAuth();
 
     if (error instanceof ApiError && error.status === 401) {
-      showAuth();
-      showAuthError('Your saved key is no longer valid. Paste a new one.');
+      document.querySelector('.auth-key')?.setAttribute('open', '');
+      showSessionError('Your saved API key is no longer valid. Sign in, or use a new key below.');
     } else {
-      showAuth();
-      showAuthError(error.message || 'Could not reach the API. Check that it is running.');
+      showSessionError(error.message || 'Could not reach the API. Check that it is running.');
     }
   }
 }

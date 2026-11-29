@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import Fastify from 'fastify';
+import { createAccountsModule } from './modules/accounts/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { createClientsModule } from './modules/clients/index.js';
 import { createNotificationReadModel } from './modules/notification/index.js';
 import { createOtpModule } from './modules/otp/index.js';
+import { createProjectsModule } from './modules/projects/index.js';
 import { createUsageModule } from './modules/usage/index.js';
 import { loadConfig } from './platform/config.js';
 import { parseAllowedOrigins, registerCors } from './platform/cors.js';
@@ -22,6 +24,7 @@ import {
 import { registerOpenApi } from './platform/openapi.js';
 import { createRedis } from './platform/redis.js';
 import { registerSecurityHeaders } from './platform/security.js';
+import { loadSiteAssets, registerSite } from './platform/site.js';
 
 // Local development convenience. Production supplies real environment
 // variables; missing config still fails loudly in loadConfig().
@@ -36,9 +39,28 @@ async function main(): Promise<void> {
   const database = createDatabase(config, logger);
   const redis = createRedis(config, logger);
   const clients = createClientsModule(database.db);
+  const projects = createProjectsModule(database.db);
   const usage = createUsageModule({ db: database.db });
   // Read-only: constructing this never starts a provider or a worker loop.
   const notifications = createNotificationReadModel(database.db);
+
+  const accounts = createAccountsModule({
+    db: database.db,
+    redis,
+    sessionTtlDays: config.SESSION_TTL_DAYS,
+    cookieSecure: config.SESSION_COOKIE_SECURE ?? config.NODE_ENV === 'production',
+    signupEnabled: config.CONSOLE_SIGNUP_ENABLED,
+    organizations: {
+      create: (input) => clients.service.createClient(input),
+      findByEmail: (email) => clients.service.findClientByEmail(email),
+      listByIds: (ids) => clients.service.findClientsByIds(ids),
+    },
+    projects: {
+      createDefault: (clientId) => projects.service.createDefault(clientId),
+    },
+    onError: (error, context) =>
+      logger.error({ err: error, context }, 'accounts side effect failed'),
+  });
 
   const otp = createOtpModule({
     db: database.db,
@@ -68,6 +90,11 @@ async function main(): Promise<void> {
     // reading its schema. One indexed lookup, then the guard decides.
     getClientStatus: async (clientId) =>
       (await clients.service.findClientById(clientId))?.status ?? null,
+    session: {
+      resolveSession: accounts.resolveSession,
+      readSessionToken: accounts.readSessionToken,
+    },
+    projectExists: (clientId, projectId) => projects.service.exists(clientId, projectId),
     onError: (error, context) => logger.error({ err: error, context }, 'auth side effect failed'),
   });
 
@@ -100,12 +127,15 @@ async function main(): Promise<void> {
     checkRedis: () => redis.ping(),
   });
   clients.registerRoutes(app, { authenticate: auth.authenticate });
+  projects.registerRoutes(app, { authenticate: auth.authenticate });
   otp.registerRoutes(app, { authenticate: auth.authenticate });
   usage.registerRoutes(app, { authenticate: auth.authenticate });
+  accounts.registerRoutes(app);
   auth.registerRoutes(app, { authenticate: auth.authenticate });
   notifications.registerRoutes(app, { authenticate: auth.authenticate });
 
   if (config.DASHBOARD_ENABLED) {
+    registerSite(app, { assets: await loadSiteAssets() });
     registerDashboard(app, { assets: await loadDashboardAssets() });
   }
 

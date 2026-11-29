@@ -5,6 +5,7 @@ import { type ApiKeyRow, apiKeys } from './schema.js';
 
 export interface CreateApiKeyRecord {
   clientId: string;
+  projectId?: string | null;
   publicIdentifier: string;
   keyHash: string;
   pepperVersion: number;

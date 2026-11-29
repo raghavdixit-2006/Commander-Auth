@@ -101,6 +101,11 @@ export class ClientsService {
     return client ? toClientProfile(client) : null;
   }
 
+  async findClientsByIds(ids: string[]): Promise<ClientProfile[]> {
+    const clients = await this.repository.findByIds(ids);
+    return clients.map(toClientProfile);
+  }
+
   async findClientByEmail(email: string): Promise<ClientProfile | null> {
     const client = await this.repository.findByEmailNormalized(normalizeEmail(email));
     return client ? toClientProfile(client) : null;

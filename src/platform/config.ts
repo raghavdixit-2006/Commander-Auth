@@ -48,6 +48,20 @@ const envSchema = z
     // Supports an exact origin (https://app.example.com) or a subdomain
     // wildcard (https://*.vercel.app). Empty keeps the API same-origin only.
     CORS_ALLOWED_ORIGINS: optionalString,
+
+    // Console accounts. A session is an httpOnly cookie; its TTL is absolute.
+    SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    // Set to false only when serving over plain HTTP, for example localhost.
+    // Defaults to true in production and false everywhere else.
+    SESSION_COOKIE_SECURE: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform((value) => (value === undefined ? undefined : value === 'true')),
+    // Public self-serve sign-up. Disable on a private deployment.
+    CONSOLE_SIGNUP_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
     // HMAC pepper applied to API key secrets before storage. A leaked database
     // dump alone is then useless without this value. Rotating it invalidates
     // existing keys; bump API_KEY_PEPPER_VERSION at the same time.

@@ -51,7 +51,7 @@
           <ul class="auth-points">
             <li><span class="point-dot" aria-hidden="true"></span>Live delivery health</li>
             <li><span class="point-dot" aria-hidden="true"></span>Keys and branding together</li>
-            <li><span class="point-dot" aria-hidden="true"></span>No cookies, no tracking</li>
+            <li><span class="point-dot" aria-hidden="true"></span>Organizations and projects, one login</li>
           </ul>
         </div>
 
@@ -61,53 +61,93 @@
       <main class="auth-main">
         <div class="auth-card">
           <p class="eyebrow">Sign in</p>
-          <h2>Connect your workspace</h2>
+          <h2>Welcome back</h2>
           <p class="auth-sub">
-            Paste a tenant API key. It stays in this browser tab and is sent only to your own
-            API.
+            Sign in with your email and password, or paste a tenant API key.
           </p>
 
-          <form id="authForm" class="auth-form" novalidate>
+          <form id="sessionForm" class="auth-form" novalidate>
             <div class="field">
-              <label for="apiKey">API key</label>
-              <div class="secret-field">
-                <input
-                  id="apiKey"
-                  name="apiKey"
-                  class="input mono-input"
-                  type="password"
-                  autocomplete="off"
-                  autocapitalize="off"
-                  spellcheck="false"
-                  placeholder="otpaas_live_…"
-                  required
-                />
-                <button
-                  type="button"
-                  class="button small secret-toggle"
-                  id="toggleKey"
-                  aria-label="Show API key"
-                  aria-pressed="false"
-                >
-                  Show
-                </button>
-              </div>
+              <label for="loginEmail">Email</label>
+              <input
+                id="loginEmail"
+                name="loginEmail"
+                class="input"
+                type="email"
+                autocomplete="email"
+                maxlength="254"
+                required
+              />
             </div>
 
-            <p class="field-error" id="authError" role="alert" hidden></p>
+            <div class="field">
+              <label for="loginPassword">Password</label>
+              <input
+                id="loginPassword"
+                name="loginPassword"
+                class="input"
+                type="password"
+                autocomplete="current-password"
+                maxlength="200"
+                required
+              />
+            </div>
 
-            <button type="submit" class="button primary wide" id="authSubmit">Connect</button>
+            <p class="field-error" id="sessionError" role="alert" hidden></p>
+
+            <button type="submit" class="button primary wide" id="sessionSubmit">Sign in</button>
           </form>
 
           <p class="auth-note">
-            Stored in <code>sessionStorage</code>. Closing the tab signs you out.
+            New here? <a href="/signup">Create an account</a>. A session is an httpOnly cookie,
+            so scripts on this page cannot read it.
           </p>
 
-          <div class="auth-help">
-            <p>Need a key? Create one on the server:</p>
-            <code>pnpm create-api-key</code>
-            <p class="auth-guide"><a href="guide">Read the user guide</a></p>
-          </div>
+          <details class="auth-key">
+            <summary>Use an API key instead</summary>
+
+            <form id="authForm" class="auth-form" novalidate>
+              <div class="field">
+                <label for="apiKey">API key</label>
+                <div class="secret-field">
+                  <input
+                    id="apiKey"
+                    name="apiKey"
+                    class="input mono-input"
+                    type="password"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    placeholder="otpaas_live_…"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="button small secret-toggle"
+                    id="toggleKey"
+                    aria-label="Show API key"
+                    aria-pressed="false"
+                  >
+                    Show
+                  </button>
+                </div>
+              </div>
+
+              <p class="field-error" id="authError" role="alert" hidden></p>
+
+              <button type="submit" class="button wide" id="authSubmit">Connect with a key</button>
+            </form>
+
+            <p class="auth-note">
+              Stored in <code>sessionStorage</code>. Closing the tab signs you out.
+            </p>
+
+            <div class="auth-help">
+              <p>Need a key? Create one on the server:</p>
+              <code>pnpm create-api-key</code>
+              <p class="auth-guide"><a href="guide">Read the user guide</a></p>
+            </div>
+          </details>
         </div>
       </main>
     </div>
@@ -140,8 +180,19 @@
           <span class="tenant-avatar" id="tenantAvatar" aria-hidden="true">·</span>
           <span class="tenant-copy">
             <strong id="tenantName">Loading…</strong>
+            <select id="orgSelect" class="org-select" aria-label="Active organization" hidden></select>
             <span id="tenantEmail"> </span>
           </span>
+          <button
+            type="button"
+            class="org-add"
+            id="orgAdd"
+            aria-label="Create organization"
+            title="Create organization"
+            hidden
+          >
+            +
+          </button>
         </div>
 
         <nav class="nav" aria-label="Primary">
@@ -171,6 +222,13 @@
           </a>
 
           <p class="nav-label">Configure</p>
+          <a class="nav-item" href="#projects" data-nav="projects">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+              <path d="M3 10h18" />
+            </svg>
+            Projects
+          </a>
           <a class="nav-item" href="#keys" data-nav="keys">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="7.5" cy="15.5" r="4.5" />

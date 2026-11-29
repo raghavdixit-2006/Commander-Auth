@@ -21,10 +21,13 @@ export interface AuthApi {
 export interface AuthRouteDependencies {
   authenticate: AuthGuard;
   service: AuthApi;
+  /** Confirms a project belongs to the caller's organization before a key is attached to it. */
+  projectExists?: (clientId: string, projectId: string) => Promise<boolean>;
 }
 
 interface CreateApiKeyBody {
   label?: string;
+  projectId?: string;
   environment?: ApiKeyEnvironment;
   scopes?: ApiScope[];
   expiresAt?: string;
@@ -34,6 +37,7 @@ const apiKeySummaryResponse: Record<string, unknown> = {
   type: 'object',
   required: [
     'id',
+    'projectId',
     'publicIdentifier',
     'environment',
     'label',
@@ -45,6 +49,7 @@ const apiKeySummaryResponse: Record<string, unknown> = {
   ],
   properties: {
     id: { type: 'string', format: 'uuid' },
+    projectId: { type: 'string', format: 'uuid', nullable: true },
     publicIdentifier: { type: 'string' },
     environment: { type: 'string', enum: ['live', 'test'] },
     label: { type: 'string', nullable: true },
@@ -78,7 +83,7 @@ const apiKeyListResponse: Record<string, unknown> = {
       required: ['keyId', 'scopes'],
       description: 'The calling key. A management UI uses these scopes to limit what it can grant.',
       properties: {
-        keyId: { type: 'string', format: 'uuid' },
+        keyId: { type: 'string', format: 'uuid', nullable: true },
         scopes: { type: 'array', items: { type: 'string', enum: [...API_SCOPES] } },
       },
     },
@@ -94,6 +99,11 @@ const createApiKeyBody: Record<string, unknown> = {
       minLength: 1,
       maxLength: 100,
       description: 'Human-readable name, for example "Production server".',
+    },
+    projectId: {
+      type: 'string',
+      format: 'uuid',
+      description: 'Optional project that owns this key. Must belong to the caller’s organization.',
     },
     environment: {
       type: 'string',
@@ -158,7 +168,7 @@ export function registerAuthRoutes<L extends FastifyBaseLogger>(
 
       return {
         items,
-        caller: { keyId: client.apiKeyId, scopes: [...client.scopes] },
+        caller: { keyId: client.apiKeyId ?? null, scopes: [...client.scopes] },
       };
     },
   );
@@ -190,6 +200,18 @@ export function registerAuthRoutes<L extends FastifyBaseLogger>(
         throw insufficientScopes(ungrantable);
       }
 
+      if (body.projectId !== undefined && deps.projectExists) {
+        const allowed = await deps.projectExists(client.clientId, body.projectId);
+
+        if (!allowed) {
+          throw new AppError({
+            status: 404,
+            code: 'PROJECT_NOT_FOUND',
+            message: 'Project not found.',
+          });
+        }
+      }
+
       let expiresAt: Date | null = null;
 
       if (body.expiresAt !== undefined) {
@@ -206,6 +228,7 @@ export function registerAuthRoutes<L extends FastifyBaseLogger>(
 
       const created = await deps.service.createApiKey({
         clientId: client.clientId,
+        ...(body.projectId !== undefined ? { projectId: body.projectId } : {}),
         ...(body.label !== undefined ? { label: body.label } : {}),
         scopes: requested,
         ...(body.environment !== undefined ? { environment: body.environment } : {}),

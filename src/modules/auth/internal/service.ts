@@ -35,6 +35,7 @@ export interface AuthServiceOptions {
 
 export interface CreateApiKeyInput {
   clientId: string;
+  projectId?: string | null;
   label?: string | null;
   scopes?: readonly ApiScope[];
   environment?: ApiKeyEnvironment;
@@ -49,6 +50,7 @@ export interface CreatedApiKey extends ApiKeySummary {
 /** Safe projection of a stored key. Never includes `keyHash`. */
 export interface ApiKeySummary {
   id: string;
+  projectId: string | null;
   publicIdentifier: string;
   environment: ApiKeyEnvironment;
   label: string | null;
@@ -87,6 +89,7 @@ function suspended(): AppError {
 function toSummary(row: ApiKeyRow): ApiKeySummary {
   return {
     id: row.id,
+    projectId: row.projectId,
     publicIdentifier: row.publicIdentifier,
     environment: row.environment,
     label: row.label,
@@ -198,6 +201,7 @@ export class AuthService {
     const generated = generateApiKey(input.environment ?? 'live');
     const row = await this.repository.create({
       clientId: input.clientId,
+      projectId: input.projectId ?? null,
       publicIdentifier: generated.publicIdentifier,
       keyHash: hashSecret(this.pepper, generated.secret),
       pepperVersion: this.pepperVersion,

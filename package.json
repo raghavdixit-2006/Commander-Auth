@@ -35,7 +35,8 @@
     "create-client": "tsx scripts/create-client.ts",
     "create-api-key": "tsx scripts/create-api-key.ts",
     "peek-outbox": "tsx scripts/peek-outbox.ts",
-    "demo": "tsx demo/server.ts"
+    "demo": "tsx demo/server.ts",
+    "create-user": "tsx scripts/create-user.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

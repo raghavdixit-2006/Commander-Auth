@@ -510,6 +510,43 @@ code {
   text-underline-offset: 2px;
 }
 
+/* API-key fallback, folded away so the password form is the obvious path. */
+.auth-key {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.auth-key > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.auth-key > summary::-webkit-details-marker {
+  display: none;
+}
+
+.auth-key > summary::before {
+  content: "+";
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.auth-key[open] > summary::before {
+  content: "−";
+}
+
+.auth-key .auth-form {
+  margin-top: 16px;
+}
+
 /* ==========================================================================
    Shell
    ========================================================================== */
@@ -628,6 +665,66 @@ code {
 .tenant-copy span {
   color: var(--muted);
   font-size: 10.5px;
+}
+
+/* Organization switcher. Native select so it stays keyboard- and screen-reader
+   friendly without a listbox implementation. */
+.tenant-copy .org-select {
+  max-width: 100%;
+  margin: 1px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.tenant-copy .org-select:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+.tenant-copy .org-select:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.org-add {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin-left: auto;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.org-add:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.org-add:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+.org-add[hidden] {
+  display: none;
 }
 
 .nav {
@@ -1413,6 +1510,14 @@ td .table-empty {
 .input:hover,
 .select:hover {
   border-color: var(--faint);
+}
+
+textarea.input {
+  height: auto;
+  min-height: 76px;
+  padding: 8px 10px;
+  line-height: 1.5;
+  resize: vertical;
 }
 
 .input:focus,

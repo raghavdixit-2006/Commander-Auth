@@ -16,6 +16,7 @@ export class FakeApiKeysRepository implements ApiKeysRepository {
   async create(input: CreateApiKeyRecord): Promise<ApiKeyRow> {
     const row: ApiKeyRow = {
       ...input,
+      projectId: input.projectId ?? null,
       id: `10000000-0000-4000-8000-${String(++sequence).padStart(12, '0')}`,
       lastUsedAt: null,
       revokedAt: null,

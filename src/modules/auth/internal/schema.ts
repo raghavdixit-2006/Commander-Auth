@@ -22,6 +22,11 @@ export const apiKeys = authSchema.table(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     clientId: uuid('client_id').notNull(),
+    /**
+     * The project this key belongs to. Nullable because keys created before
+     * projects existed, and keys created by the CLI, are tenant-wide.
+     */
+    projectId: uuid('project_id'),
     publicIdentifier: varchar('public_identifier', { length: 16 }).notNull().unique(),
     keyHash: text('key_hash').notNull(),
     pepperVersion: integer('pepper_version').notNull().default(1),
@@ -39,6 +44,7 @@ export const apiKeys = authSchema.table(
   (table) => [
     check('api_keys_environment_check', sql`${table.environment} in ('live', 'test')`),
     index('api_keys_client_idx').on(table.clientId),
+    index('api_keys_project_idx').on(table.projectId),
   ],
 );
 

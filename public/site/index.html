@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>OTPaaS — email one-time codes as an API</title>
+    <meta
+      name="description"
+      content="Send and verify email OTP codes with one API call. Multi-tenant, scoped keys, and your own Postgres and Redis."
+    />
+    <link rel="stylesheet" href="/site.css" />
+    <script src="/site-config.js"></script>
+    <script type="module" src="/site.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container site-nav">
+        <a class="wordmark" href="/">
+          <span class="wordmark-mark" aria-hidden="true">OTP</span>
+          OTPaaS
+        </a>
+        <nav aria-label="Main">
+          <a href="#how">How it works</a>
+          <a href="#built">What you get</a>
+          <a href="/dashboard/guide">Guide</a>
+          <a href="/docs">API docs</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="button ghost" href="/login">Sign in</a>
+          <a class="button primary" href="/signup">Start free</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <p class="eyebrow">Email OTP as a service</p>
+            <h1>One API call. A six-digit code in the inbox.</h1>
+            <p class="hero-lede">
+              OTPaaS sends and verifies email one-time codes for your product. You keep the keys,
+              the branding, and the data. It runs on your own Postgres and Redis.
+            </p>
+            <div class="hero-actions">
+              <a class="button primary" href="/signup">Create an account</a>
+              <a class="button" href="/login">Sign in</a>
+            </div>
+            <p class="hero-note">
+              Free to self-host. No per-email markup. Mailpit catches every message in development.
+            </p>
+          </div>
+
+          <section class="code-card" aria-label="Example API calls">
+            <div class="code-card-bar">
+              <span class="code-dot"></span>
+              <span class="code-dot"></span>
+              <span class="code-dot"></span>
+              <span class="code-card-title">POST /v1/otp/generate</span>
+            </div>
+            <pre><code><span class="c-dim"># send a code</span>
+curl -X POST https://api.example.com/v1/otp/generate \
+  -H <span class="c-str">"Authorization: Bearer $OTPAAS_KEY"</span> \
+  -H <span class="c-str">"Content-Type: application/json"</span> \
+  -d <span class="c-str">'{"email":"ada@example.com"}'</span>
+
+<span class="c-dim"># {"id":"9f2c…","status":"PENDING"}</span>
+
+<span class="c-dim"># verify it</span>
+curl -X POST https://api.example.com/v1/otp/verify \
+  -H <span class="c-str">"Authorization: Bearer $OTPAAS_KEY"</span> \
+  -H <span class="c-str">"Content-Type: application/json"</span> \
+  -d <span class="c-str">'{"verificationId":"9f2c…","code":"418902"}'</span>
+
+<span class="c-dim"># {"status":"VERIFIED","attemptsRemaining":4}</span></code></pre>
+            <div class="code-card-foot">
+              <span class="pulse" aria-hidden="true"></span>
+              Codes are never returned by the API. Only the inbox gets them.
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="section" id="how">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">How it works</p>
+              <h2>Three calls, start to finish.</h2>
+            </div>
+            <p>
+              Create a project, copy its key, and call the API. The worker delivers the email,
+              retries failures, and records what happened.
+            </p>
+          </div>
+
+          <div class="steps">
+            <article class="step">
+              <span class="step-number">01</span>
+              <h3>Generate</h3>
+              <p>
+                Send an email address. OTPaaS creates a six-digit code, hashes it, and queues the
+                message. The response carries the verification id and nothing secret.
+              </p>
+              <code>POST /v1/otp/generate</code>
+            </article>
+            <article class="step">
+              <span class="step-number">02</span>
+              <h3>Deliver</h3>
+              <p>
+                The background worker sends the email with your tenant name, logo, and accent
+                colour. Mailpit catches it locally; Resend sends it in production.
+              </p>
+              <code>worker + outbox</code>
+            </article>
+            <article class="step">
+              <span class="step-number">03</span>
+              <h3>Verify</h3>
+              <p>
+                Send the id and the code back. Wrong guesses are counted and limited, codes expire,
+                and every attempt is recorded against the tenant.
+              </p>
+              <code>POST /v1/otp/verify</code>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="built">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">What you get</p>
+              <h2>Built for more than one customer.</h2>
+            </div>
+            <p>
+              Organizations own projects. Projects own keys and allowed origins. Nothing leaks
+              across tenants, including rate limits and usage counts.
+            </p>
+          </div>
+
+          <div class="features">
+            <article class="feature">
+              <h3>Organizations and projects</h3>
+              <p>One login, several organizations, a project per app or environment.</p>
+            </article>
+            <article class="feature">
+              <h3>Scoped API keys</h3>
+              <p>Grant only the scopes a service needs. Keys are shown once and stored hashed.</p>
+            </article>
+            <article class="feature">
+              <h3>Per-tenant rate limits</h3>
+              <p>Limits apply per tenant, per email, and per IP, so one noisy caller cannot starve another.</p>
+            </article>
+            <article class="feature">
+              <h3>Delivery you can inspect</h3>
+              <p>See every attempt, provider response, and retry without digging through logs.</p>
+            </article>
+            <article class="feature">
+              <h3>Branded email</h3>
+              <p>Set the sender name, logo, and accent colour once. Every code follows it.</p>
+            </article>
+            <article class="feature">
+              <h3>OpenAPI and docs</h3>
+              <p>The full contract is served at <code>/docs/json</code>. Import it into Postman or generate a client.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container">
+          <div class="cta-band">
+            <div>
+              <h2>Create your first project in a minute.</h2>
+              <p>Sign up, name the organization, copy the key. No credit card.</p>
+            </div>
+            <a class="button primary" href="/signup">Start free</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <span>OTPaaS — self-hosted email OTP.</span>
+        <span>
+          <a href="/docs">API docs</a> · <a href="/dashboard/guide">User guide</a> ·
+          <a href="/login">Sign in</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

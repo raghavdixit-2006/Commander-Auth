@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { type Client, clients } from './schema.js';
 
@@ -31,6 +31,7 @@ export interface UpdateClientProfileRecord {
 export interface ClientsRepository {
   create(input: NewClientRecord): Promise<Client>;
   findById(id: string): Promise<Client | null>;
+  findByIds(ids: string[]): Promise<Client[]>;
   findByEmailNormalized(emailNormalized: string): Promise<Client | null>;
   list(): Promise<Client[]>;
   updateProfile(id: string, input: UpdateClientProfileRecord): Promise<Client | null>;
@@ -85,6 +86,14 @@ export class DrizzleClientsRepository implements ClientsRepository {
   async findById(id: string): Promise<Client | null> {
     const rows = await this.db.select().from(clients).where(eq(clients.id, id)).limit(1);
     return rows[0] ?? null;
+  }
+
+  async findByIds(ids: string[]): Promise<Client[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    return this.db.select().from(clients).where(inArray(clients.id, ids));
   }
 
   async findByEmailNormalized(emailNormalized: string): Promise<Client | null> {

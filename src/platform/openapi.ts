@@ -9,6 +9,9 @@ import type { AppInstance } from './fastify.js';
  */
 export const BEARER_SECURITY: Array<Record<string, string[]>> = [{ bearerAuth: [] }];
 
+/** Console routes accept a browser session, never an API key. */
+export const COOKIE_SECURITY: Array<Record<string, string[]>> = [{ sessionCookie: [] }];
+
 /**
  * RFC 9457 problem details, inlined into each route's response schema.
  *
@@ -100,6 +103,7 @@ async function registerOpenApiPlugins<L extends FastifyBaseLogger>(
         { name: 'Deliveries', description: 'Email delivery attempts.' },
         { name: 'Usage', description: 'Tenant-scoped event counts.' },
         { name: 'API keys', description: 'Issue, list, and revoke tenant API keys.' },
+        { name: 'Console', description: 'Browser sign-up, sign-in, and organization switching.' },
       ],
       components: {
         securitySchemes: {
@@ -107,6 +111,12 @@ async function registerOpenApiPlugins<L extends FastifyBaseLogger>(
             type: 'http',
             scheme: 'bearer',
             description: 'API key in `Authorization: Bearer <key>` or `X-API-Key: <key>`.',
+          },
+          sessionCookie: {
+            type: 'apiKey',
+            in: 'cookie',
+            name: 'otpaas_session',
+            description: 'httpOnly session cookie set by the console sign-in routes.',
           },
         },
         schemas: {

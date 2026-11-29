@@ -42,6 +42,13 @@ class FakeClientsRepository implements ClientsRepository {
     return this.rows.get(id) ?? null;
   }
 
+  async findByIds(ids: string[]): Promise<Client[]> {
+    return ids.flatMap((id) => {
+      const row = this.rows.get(id);
+      return row ? [row] : [];
+    });
+  }
+
   async findByEmailNormalized(emailNormalized: string): Promise<Client | null> {
     for (const row of this.rows.values()) {
       if (row.emailNormalized === emailNormalized) {
