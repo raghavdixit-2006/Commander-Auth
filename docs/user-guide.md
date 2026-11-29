@@ -185,6 +185,23 @@ X-API-Key: <your key>
 Interactive documentation is served at `/docs`. The raw OpenAPI document is at
 `/docs/json`.
 
+### Using Postman
+
+The repository includes an importable collection at
+`docs/postman/otpaas.postman_collection.json`.
+
+1. In Postman, choose **Import** and pick that file.
+2. Open the collection variables and set `apiKey` to your key and `email` to the
+   address that should receive the code.
+3. Run **1. Generate OTP**.
+4. Run **2. Get latest code (Mailpit)**. It reads the newest email for that
+   address and saves the six digits in the `code` variable.
+5. Run **3. Verify OTP**.
+
+The collection adds `Authorization: Bearer {{apiKey}}` to every API request.
+Mailpit must be running at `http://localhost:8025`. Requests 4 and 5 resend a
+code and read the current status.
+
 ### Step B1. Send a code
 
 ```powershell

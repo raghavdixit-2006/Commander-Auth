@@ -34,4 +34,19 @@ describe('console guide', () => {
     expect(html).toContain('<a href="guide">Guide</a>');
     expect(html).toContain('<a href="guide">Read the user guide</a>');
   });
+
+  it('ships a valid Postman collection for the OTP flow', async () => {
+    const raw = await read('docs/postman/otpaas.postman_collection.json');
+    const collection = JSON.parse(raw) as {
+      variable: Array<{ key: string }>;
+      item: Array<{ name: string }>;
+    };
+
+    expect(collection.variable.map((entry) => entry.key)).toEqual(
+      expect.arrayContaining(['baseUrl', 'apiKey', 'email', 'verificationId', 'code']),
+    );
+    expect(collection.item.map((entry) => entry.name)).toEqual(
+      expect.arrayContaining(['1. Generate OTP', '2. Get latest code (Mailpit)', '3. Verify OTP']),
+    );
+  });
 });
