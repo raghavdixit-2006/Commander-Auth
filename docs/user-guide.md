@@ -504,8 +504,15 @@ INSUFFICIENT_SCOPE` before any scope is checked.
 | Requests per IP          | 30 per minute | `OTP_RATE_LIMIT_IP_PER_MINUTE`     |
 | Requests per recipient   | 5 per hour    | `OTP_RATE_LIMIT_EMAIL_PER_HOUR`    |
 | Email retries            | 5             | `EMAIL_MAX_ATTEMPTS`               |
+| Verification history     | 30 days       | `RETENTION_VERIFICATIONS_DAYS`     |
+| Delivery history         | 30 days       | `RETENTION_DELIVERIES_DAYS`        |
+| Usage history            | 90 days       | `RETENTION_USAGE_DAYS`             |
 
 Rate-limited responses are `429` and include `retry-after` in seconds.
+
+The worker deletes rows older than these windows automatically, once a day.
+Pending codes are never deleted. Set `RETENTION_ENABLED=false` to turn the
+automatic cleanup off and run `pnpm retention` from your own scheduler instead.
 
 ## Errors
 

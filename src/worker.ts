@@ -11,6 +11,7 @@ import { createLogger } from './platform/logger.js';
 import { createWorkerMetrics, METRICS_PATH, startMetricsServer } from './platform/metrics.js';
 import { WORKER_HEARTBEAT_KEY } from './platform/ops.js';
 import { createRedis } from './platform/redis.js';
+import { createRetentionTargets, runRetention } from './platform/retention.js';
 
 // Same local-development convenience as the API entry point.
 if (existsSync('.env')) {
@@ -24,9 +25,13 @@ async function main(): Promise<void> {
   const database = createDatabase(config, logger);
   const redis = createRedis(config, logger);
   let metricsServer: Server | undefined;
+  let retentionTimer: NodeJS.Timeout | undefined;
+  let retentionInterval: NodeJS.Timeout | undefined;
+  let retentionTask: Promise<void> | null = null;
 
   const clients = createClientsModule(database.db);
   const usage = createUsageModule({ db: database.db });
+  const retentionTargets = createRetentionTargets(database.db);
 
   const otp = createOtpModule({
     db: database.db,
@@ -129,6 +134,53 @@ async function main(): Promise<void> {
 
   notification.worker.start();
 
+  // Retention runs here so a small deployment does not need a separate cron
+  // service. Set RETENTION_ENABLED=false when an external scheduler runs the
+  // one-shot `node dist/retention.js` job instead.
+  const runRetentionPass = (): void => {
+    if (retentionTask !== null) {
+      logger.warn('retention pass still running; skipping this tick');
+      return;
+    }
+
+    retentionTask = runRetention({
+      targets: retentionTargets,
+      logger,
+      usageDays: config.RETENTION_USAGE_DAYS,
+      deliveriesDays: config.RETENTION_DELIVERIES_DAYS,
+      verificationsDays: config.RETENTION_VERIFICATIONS_DAYS,
+      batchSize: config.RETENTION_BATCH_SIZE,
+    })
+      .then((summary) => {
+        logger.info({ summary }, 'scheduled retention complete');
+      })
+      .catch((error: unknown) => {
+        logger.error({ err: error }, 'scheduled retention failed');
+      })
+      .finally(() => {
+        retentionTask = null;
+      });
+  };
+
+  if (config.RETENTION_ENABLED) {
+    const intervalMs = config.RETENTION_INTERVAL_HOURS * 60 * 60 * 1000;
+    const initialDelayMs = config.RETENTION_INITIAL_DELAY_SECONDS * 1000;
+
+    retentionTimer = setTimeout(() => {
+      runRetentionPass();
+      retentionInterval = setInterval(runRetentionPass, intervalMs);
+    }, initialDelayMs);
+    retentionTimer.unref();
+
+    logger.info(
+      {
+        intervalHours: config.RETENTION_INTERVAL_HOURS,
+        initialDelaySeconds: config.RETENTION_INITIAL_DELAY_SECONDS,
+      },
+      'scheduled retention enabled',
+    );
+  }
+
   // Liveness for the ops check. The TTL is three intervals, so a crashed or
   // wedged worker disappears instead of leaving a stale key behind.
   const heartbeatIntervalMs = config.WORKER_HEARTBEAT_SECONDS * 1000;
@@ -159,6 +211,15 @@ async function main(): Promise<void> {
 
     try {
       notification.worker.stop();
+      if (retentionTimer !== undefined) {
+        clearTimeout(retentionTimer);
+      }
+      if (retentionInterval !== undefined) {
+        clearInterval(retentionInterval);
+      }
+      if (retentionTask !== null) {
+        await retentionTask;
+      }
       clearInterval(heartbeatTimer);
       metricsServer?.close();
       await database.pool.end();

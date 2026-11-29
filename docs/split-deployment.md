@@ -199,6 +199,13 @@ Use the same values, with `METRICS_ENABLED=false` unless the worker metrics port
 is reachable. The worker needs `DATABASE_URL`, `REDIS_URL`, the OTP secrets, and
 the Resend settings. It does not need `CORS_ALLOWED_ORIGINS`.
 
+The worker also deletes old rows by itself: one pass 5 minutes after start, then
+every 24 hours. Verifications and email deliveries older than 30 days, and usage
+events older than 90 days, are removed. You do not need a Botkeep cron job. To
+watch it, look for `scheduled retention complete` in the worker logs. Set
+`RETENTION_ENABLED=false` only if you run `node dist/retention.js` from your own
+scheduler instead.
+
 ### Resource limits — read this before choosing a plan
 
 Botkeep's free plan currently provides **one workload slot**. A complete

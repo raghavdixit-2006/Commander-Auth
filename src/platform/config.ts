@@ -120,11 +120,19 @@ const envSchema = z
     METRICS_TOKEN: optionalString,
     WORKER_METRICS_PORT: z.coerce.number().int().positive().max(65535).default(9464),
 
-    // Retention. The job is run out-of-band (cron, scheduled task, K8s Job),
-    // never by the API or worker. Adjust windows to the local data policy.
+    // Retention. The worker runs a pass on an interval by default, so old
+    // rows are deleted without an external scheduler. Set RETENTION_ENABLED
+    // to false when cron or a platform job runs `node dist/retention.js`.
+    RETENTION_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    RETENTION_INTERVAL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+    // Give migrations time to finish before the first pass.
+    RETENTION_INITIAL_DELAY_SECONDS: z.coerce.number().int().min(0).max(86_400).default(300),
     RETENTION_USAGE_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
     RETENTION_DELIVERIES_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
-    RETENTION_VERIFICATIONS_DAYS: z.coerce.number().int().min(1).max(3650).default(7),
+    RETENTION_VERIFICATIONS_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
     RETENTION_BATCH_SIZE: z.coerce.number().int().min(1).max(100_000).default(1_000),
   })
   .superRefine((env, ctx) => {

@@ -63,8 +63,11 @@ describe('loadConfig', () => {
     expect(config.OPS_BACKLOG_WARN_SECONDS).toBe(300);
     expect(config.RETENTION_USAGE_DAYS).toBe(90);
     expect(config.RETENTION_DELIVERIES_DAYS).toBe(30);
-    expect(config.RETENTION_VERIFICATIONS_DAYS).toBe(7);
+    expect(config.RETENTION_VERIFICATIONS_DAYS).toBe(30);
     expect(config.RETENTION_BATCH_SIZE).toBe(1_000);
+    expect(config.RETENTION_ENABLED).toBe(true);
+    expect(config.RETENTION_INTERVAL_HOURS).toBe(24);
+    expect(config.RETENTION_INITIAL_DELAY_SECONDS).toBe(300);
   });
 
   it('treats an empty optional Resend key as unset for Mailpit', () => {

@@ -179,15 +179,18 @@ Botkeep that inject the assigned HTTP port under that name.
 
 ### Ops and retention
 
-| Variable                       | Default | Notes                                              |
-| ------------------------------ | ------- | -------------------------------------------------- |
-| `WORKER_HEARTBEAT_SECONDS`     | `10`    | Heartbeat refresh; TTL is three intervals          |
-| `OPS_HEARTBEAT_STALE_SECONDS`  | `60`    | Ops check fails when the heartbeat is older        |
-| `OPS_BACKLOG_WARN_SECONDS`     | `300`   | Ops check fails when a pending outbox row is older |
-| `RETENTION_USAGE_DAYS`         | `90`    | `usage.events` window                              |
-| `RETENTION_DELIVERIES_DAYS`    | `30`    | `notification.email_deliveries` window             |
-| `RETENTION_VERIFICATIONS_DAYS` | `7`     | `otp.verifications` window                         |
-| `RETENTION_BATCH_SIZE`         | `1000`  | Rows deleted per batch, per table                  |
+| Variable                          | Default | Notes                                              |
+| --------------------------------- | ------- | -------------------------------------------------- |
+| `WORKER_HEARTBEAT_SECONDS`        | `10`    | Heartbeat refresh; TTL is three intervals          |
+| `OPS_HEARTBEAT_STALE_SECONDS`     | `60`    | Ops check fails when the heartbeat is older        |
+| `OPS_BACKLOG_WARN_SECONDS`        | `300`   | Ops check fails when a pending outbox row is older |
+| `RETENTION_USAGE_DAYS`            | `90`    | `usage.events` window                              |
+| `RETENTION_DELIVERIES_DAYS`       | `30`    | `notification.email_deliveries` window             |
+| `RETENTION_VERIFICATIONS_DAYS`    | `30`    | `otp.verifications` window                         |
+| `RETENTION_BATCH_SIZE`            | `1000`  | Rows deleted per batch, per table                  |
+| `RETENTION_ENABLED`               | `true`  | Worker runs retention on a timer                   |
+| `RETENTION_INTERVAL_HOURS`        | `24`    | Gap between automatic passes                       |
+| `RETENTION_INITIAL_DELAY_SECONDS` | `300`   | Wait before the first pass, so migrations finish   |
 
 ### Metrics
 
@@ -283,16 +286,19 @@ the SQL.
 
 ## Retention
 
-`node dist/retention.js` (or `pnpm retention`) deletes old rows in batches and
-then exits. It is a scheduled job, not a service: run it nightly from cron, a
-platform scheduler, or a Kubernetes `CronJob`. It never runs from the API or
-worker.
+The worker deletes old rows automatically. It runs one pass 5 minutes after
+start, then every 24 hours (`RETENTION_INTERVAL_HOURS`). This needs no separate
+cron service on a host such as Botkeep.
+
+`node dist/retention.js` (or `pnpm retention`) runs the same pass once and then
+exits. Use it for a manual cleanup, or set `RETENTION_ENABLED=false` and run it
+from cron, a platform scheduler, or a Kubernetes `CronJob` instead.
 
 | Table                           | Window  | Variable                       | Eligible rows                                  |
 | ------------------------------- | ------- | ------------------------------ | ---------------------------------------------- |
 | `usage.events`                  | 90 d    | `RETENTION_USAGE_DAYS`         | Every event older than the cutoff              |
 | `notification.email_deliveries` | 30 d    | `RETENTION_DELIVERIES_DAYS`    | `SENT`, `DEAD`, or `SUPERSEDED` older than it  |
-| `otp.verifications`             | 7 d     | `RETENTION_VERIFICATIONS_DAYS` | Terminal challenges (verified/expired/invalid) |
+| `otp.verifications`             | 30 d    | `RETENTION_VERIFICATIONS_DAYS` | Terminal challenges (verified/expired/invalid) |
 | `otp.idempotency_keys`          | expired | `IDEMPOTENCY_TTL_SECONDS`      | Keys past their replay window                  |
 
 Each pass deletes at most `RETENTION_BATCH_SIZE` rows per table (default 1000)
