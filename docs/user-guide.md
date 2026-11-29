@@ -65,6 +65,24 @@ Options:
 | `--environment` | `live` or `test`.                           | `live`     |
 | `--expires`     | ISO date after which the key stops working. | never      |
 
+The key needs a tenant that already exists. `pnpm seed` creates only
+`admin@acme.test`. To add another tenant, run:
+
+```powershell
+pnpm create-client -- --email you@company.com --company "Your Company"
+```
+
+Options:
+
+| Option           | Meaning                                     | Default      |
+| ---------------- | ------------------------------------------- | ------------ |
+| `--email`        | Login email for the tenant. Required.       | —            |
+| `--company`      | Company name shown to the tenant.           | —            |
+| `--display-name` | Name used in OTP emails.                    | company name |
+| `--brand-color`  | Email accent colour, for example `#2563EB`. | none         |
+
+Then create a key for that email with `pnpm create-api-key`.
+
 The key looks like this:
 
 ```

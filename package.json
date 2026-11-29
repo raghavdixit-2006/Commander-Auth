@@ -32,6 +32,7 @@
     "docker:build:staging": "docker build -t otpaas:staging .",
     "docs:guide": "tsx scripts/build-guide.ts",
     "seed": "tsx scripts/seed-client.ts",
+    "create-client": "tsx scripts/create-client.ts",
     "create-api-key": "tsx scripts/create-api-key.ts",
     "peek-outbox": "tsx scripts/peek-outbox.ts",
     "demo": "tsx demo/server.ts"

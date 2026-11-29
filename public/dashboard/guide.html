@@ -36,6 +36,11 @@
 <pre><code class="language-powershell">pnpm create-api-key -- --email admin@acme.test --label &quot;console&quot;</code></pre>
 <p>Options:</p>
 <div class="table-wrap"><table><thead><tr><th>Option</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>--email</code></td><td>The tenant that owns the key. Required.</td><td>—</td></tr><tr><td><code>--label</code></td><td>A name you will recognise later.</td><td>none</td></tr><tr><td><code>--scopes</code></td><td>Comma-separated permissions.</td><td>all scopes</td></tr><tr><td><code>--environment</code></td><td><code>live</code> or <code>test</code>.</td><td><code>live</code></td></tr><tr><td><code>--expires</code></td><td>ISO date after which the key stops working.</td><td>never</td></tr></tbody></table></div>
+<p>The key needs a tenant that already exists. <code>pnpm seed</code> creates only <code>admin@acme.test</code>. To add another tenant, run:</p>
+<pre><code class="language-powershell">pnpm create-client -- --email you@company.com --company &quot;Your Company&quot;</code></pre>
+<p>Options:</p>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>--email</code></td><td>Login email for the tenant. Required.</td><td>—</td></tr><tr><td><code>--company</code></td><td>Company name shown to the tenant.</td><td>—</td></tr><tr><td><code>--display-name</code></td><td>Name used in OTP emails.</td><td>company name</td></tr><tr><td><code>--brand-color</code></td><td>Email accent colour, for example <code>#2563EB</code>.</td><td>none</td></tr></tbody></table></div>
+<p>Then create a key for that email with <code>pnpm create-api-key</code>.</p>
 <p>The key looks like this:</p>
 <pre><code>otpaas_live_c7d176b13cd9f4e3_bf69b56afa5eaf30…</code></pre>
 <p>Copy it somewhere safe. You cannot see it again.</p>
