@@ -580,8 +580,8 @@ Example: use one key per signup attempt, such as `signup-<userId>-<attemptId>`.
 
 The console is the one exception to rule 1: a person pastes their own key into
 their own browser tab, and it stays in `sessionStorage`. Console requests made
-with the cookie are checked against `CONSOLE_ALLOWED_ORIGINS`; a request from
-any other origin gets `403 INVALID_ORIGIN`. Requests that carry an API key are
+with the cookie are checked against the API's own host; a request from any
+other origin gets `403 INVALID_ORIGIN`. Requests that carry an API key are
 not origin-checked, because a browser never holds one by default.
 
 ## Troubleshooting
@@ -595,9 +595,9 @@ There is no session cookie, or it expired. Sign in at `/login`. A console on a
 different domain cannot share the cookie; it must send people to the API host.
 
 **"This request came from an untrusted origin."**
-The console is open on a host that is not listed in `CONSOLE_ALLOWED_ORIGINS`.
-Add the exact scheme and host, such as `https://console.example.com`, and
-restart the API.
+The console is open on a different host than the API. The session cookie only
+works when the console and the API share one origin. Open the console at
+`https://<api-host>/dashboard/`, or sign in with an API key instead.
 
 **"A user with this email already exists."**
 Sign in instead. If you forgot the password, there is no reset flow yet; an
