@@ -127,17 +127,88 @@ export class ResendEmailProvider implements EmailProvider {
   }
 }
 
+export interface BrevoProviderOptions {
+  apiKey: string;
+  fromEmail: string;
+  fromName: string;
+  fetchImpl?: FetchLike;
+}
+
+/**
+ * Brevo (formerly Sendinblue) transactional API. Useful when no sending domain
+ * is available yet: once a single sender address is verified, Brevo accepts the
+ * message and replaces an unauthenticated sender domain with its own.
+ */
+export class BrevoEmailProvider implements EmailProvider {
+  readonly name = 'brevo';
+  private readonly fetchImpl: FetchLike;
+
+  constructor(private readonly options: BrevoProviderOptions) {
+    this.fetchImpl = options.fetchImpl ?? fetch;
+  }
+
+  async send(message: EmailMessage): Promise<SendResult> {
+    const response = await this.fetchImpl('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': this.options.apiKey,
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      body: JSON.stringify({
+        sender: { email: this.options.fromEmail, name: this.options.fromName },
+        to: [{ email: message.to }],
+        subject: message.subject,
+        htmlContent: message.html,
+        textContent: message.text,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(await describeFailure('brevo', response));
+    }
+
+    const body = (await response.json().catch(() => ({}))) as {
+      messageId?: string;
+      messageIds?: string[];
+    };
+
+    const id = body.messageId ?? body.messageIds?.[0];
+
+    if (!id) {
+      throw new Error('brevo responded without a message id');
+    }
+
+    return { id };
+  }
+}
+
 export interface EmailProviderConfig {
-  provider: 'mailpit' | 'resend';
+  provider: 'mailpit' | 'resend' | 'brevo';
   fromEmail: string;
   fromName: string;
   mailpitApiUrl: string;
   resendApiKey?: string;
+  brevoApiKey?: string;
   fetchImpl?: FetchLike;
 }
 
 /** Builds the provider selected by `EMAIL_PROVIDER`. */
 export function createEmailProvider(config: EmailProviderConfig): EmailProvider {
+  if (config.provider === 'brevo') {
+    if (!config.brevoApiKey) {
+      throw new Error('BREVO_API_KEY is required when EMAIL_PROVIDER=brevo');
+    }
+
+    return new BrevoEmailProvider({
+      apiKey: config.brevoApiKey,
+      fromEmail: config.fromEmail,
+      fromName: config.fromName,
+      ...(config.fetchImpl !== undefined ? { fetchImpl: config.fetchImpl } : {}),
+    });
+  }
+
   if (config.provider === 'resend') {
     if (!config.resendApiKey) {
       throw new Error('RESEND_API_KEY is required when EMAIL_PROVIDER=resend');

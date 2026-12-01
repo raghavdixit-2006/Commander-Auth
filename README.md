@@ -5,7 +5,7 @@ send and verify one-time codes for their own users.
 
 - [User guide](docs/user-guide.md) — step-by-step console and API walkthrough (also served in the console at `/dashboard/guide`)
 - [Architecture](docs/architecture.md) — modules, data ownership, delivery pipeline
-- [Deployment](docs/deployment.md) — configuration, migrations, Resend, runbook
+- [Deployment](docs/deployment.md) — configuration, migrations, email providers, runbook
 - [Split deployment](docs/split-deployment.md) — Vercel console + Botkeep API, CORS, deploy branches
 - Interactive API documentation is served at `/docs` (spec at `/docs/json`).
 
@@ -56,7 +56,7 @@ root; neither module imports the other's internals.
 | Database           | PostgreSQL 17 + Drizzle ORM   |
 | Cache / OTP store  | Redis 7                       |
 | Email (local)      | Mailpit                       |
-| Email (production) | Resend                        |
+| Email (production) | Resend or Brevo               |
 | Logging            | Pino                          |
 | Tests              | Vitest                        |
 | Lint / format      | Biome                         |
@@ -383,9 +383,12 @@ no recipient, payload, or outbox id.
 | -------- | ------------------------ | --------------------------------------------------- |
 | Mailpit  | `EMAIL_PROVIDER=mailpit` | `MAILPIT_API_URL` (default `http://127.0.0.1:8025`) |
 | Resend   | `EMAIL_PROVIDER=resend`  | `RESEND_API_KEY`, verified sending domain           |
+| Brevo    | `EMAIL_PROVIDER=brevo`   | `BREVO_API_KEY`, a verified sender address          |
 
-Local mail is visible at http://localhost:8025. In production, set
-`EMAIL_FROM` to an address on a domain verified with Resend.
+Local mail is visible at http://localhost:8025. In production, set `EMAIL_FROM`
+to an address on a domain verified with Resend, or to a sender verified in
+Brevo. Brevo accepts a single verified address and, until a domain is
+authenticated, replaces its domain with a Brevo-owned one.
 
 ## Usage
 
@@ -428,7 +431,7 @@ longer than a year is rejected.
 - [x] Phase 2 — clients: schema, migrations, repository, service, seed, tests
 - [x] Phase 3 — auth: API keys, scopes, revocation, `GET /v1/clients/me`
 - [x] Phase 4 — otp: generate, resend, verify, status, Redis Lua, encrypted outbox
-- [x] Phase 5 — delivery: Mailpit/Resend, branded templates, outbox worker, retries
+- [x] Phase 5 — delivery: Mailpit/Resend/Brevo, branded templates, outbox worker, retries
 - [x] Phase 6 — usage: event log, tenant-scoped summary, fire-and-forget recording
 - [x] Phase 7 — hardening: OpenAPI, security headers, body limits, CI, docs
 - [x] Phase 8 — packaging: multi-stage image, compiled migration job, staging dry run

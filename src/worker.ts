@@ -66,6 +66,7 @@ async function main(): Promise<void> {
       fromName: config.EMAIL_FROM_NAME,
       mailpitApiUrl: config.MAILPIT_API_URL,
       ...(config.RESEND_API_KEY !== undefined ? { resendApiKey: config.RESEND_API_KEY } : {}),
+      ...(config.BREVO_API_KEY !== undefined ? { brevoApiKey: config.BREVO_API_KEY } : {}),
     },
     limits: {
       batchSize: config.WORKER_BATCH_SIZE,

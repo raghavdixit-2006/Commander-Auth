@@ -6,9 +6,10 @@ import type { AppConfig } from './config.js';
 export function createDatabase(config: AppConfig, logger: Logger) {
   const pool = new Pool({
     connectionString: config.DATABASE_URL,
-    max: 10,
+    max: config.DATABASE_POOL_MAX,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 5_000,
+    connectionTimeoutMillis: config.DATABASE_CONNECT_TIMEOUT_MS,
+    application_name: 'otpaas',
   });
 
   // An unhandled 'error' event on an idle client would crash the process.

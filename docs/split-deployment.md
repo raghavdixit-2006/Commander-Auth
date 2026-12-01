@@ -175,10 +175,17 @@ API_KEY_PEPPER=<32+ random characters>
 OTP_HMAC_SECRET=<32+ random characters>
 OTP_ENCRYPTION_KEY=<64 hex characters>
 
+# Email: pick one provider.
 EMAIL_PROVIDER=resend
 EMAIL_FROM=no-reply@<your-verified-domain>
 EMAIL_FROM_NAME=OTPaaS
 RESEND_API_KEY=<resend key>
+
+# No domain yet? Brevo verifies a single sender instead:
+# EMAIL_PROVIDER=brevo
+# BREVO_API_KEY=xkeysib-...
+# EMAIL_FROM=<your-verified-sender>
+# EMAIL_FROM_NAME=OTPaaS
 
 METRICS_ENABLED=false
 ```
@@ -186,6 +193,10 @@ METRICS_ENABLED=false
 `DASHBOARD_ENABLED=false` is deliberate. The Vercel console is the only console;
 the API-served copy cannot call a different origin because its CSP is
 `connect-src 'self'`.
+
+For Supabase, use the shared pooler in session mode and a dedicated `otpaas`
+database. Supabase reserves the `auth` schema, which this app also uses. See
+[deployment.md](deployment.md#required) for the exact connection string.
 
 Generate the three secrets locally, never in a chat or a commit:
 
@@ -197,7 +208,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 Use the same values, with `METRICS_ENABLED=false` unless the worker metrics port
 is reachable. The worker needs `DATABASE_URL`, `REDIS_URL`, the OTP secrets, and
-the Resend settings. It does not need `CORS_ALLOWED_ORIGINS`.
+the email settings. It does not need `CORS_ALLOWED_ORIGINS`.
 
 The worker also deletes old rows by itself: one pass 5 minutes after start, then
 every 24 hours. Verifications and email deliveries older than 30 days, and usage
@@ -268,7 +279,7 @@ server will not send the header for an unlisted origin.
 | `401` after sign-in               | Key lacks a scope such as `usage:read` or `keys:manage`.                             |
 | API starts then exits             | Missing required env, or Postgres/Redis unreachable. Check the Botkeep console.      |
 | `500` / `503` on every route      | Migrations not applied, or a dependency is down. Run `node dist/migrate.js`.         |
-| Emails never arrive               | Worker not running, Resend domain not verified, or provider key invalid.             |
+| Emails never arrive               | Worker not running, sender not verified, or provider key invalid.                    |
 | `ERR_REQUIRE_ESM` or syntax error | Node older than 22.9. Raise the runtime version.                                     |
 | Build fails on `tsc`              | Install ran without dev dependencies. Add `--include=dev`.                           |
 

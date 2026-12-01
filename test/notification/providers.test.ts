@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BrevoEmailProvider,
   createEmailProvider,
   MailpitEmailProvider,
   ResendEmailProvider,
@@ -110,6 +111,47 @@ describe('ResendEmailProvider', () => {
   });
 });
 
+describe('BrevoEmailProvider', () => {
+  it('authenticates with the api-key header and sends the payload', async () => {
+    const { calls, fetchImpl } = capture({ messageId: '<abc@smtp-relay.mailin.fr>' });
+    const provider = new BrevoEmailProvider({
+      apiKey: 'xkeysib_secret',
+      fromEmail: 'no-reply@example.com',
+      fromName: 'OTPaaS',
+      fetchImpl,
+    });
+
+    const result = await provider.send(message);
+
+    expect(result.id).toBe('<abc@smtp-relay.mailin.fr>');
+    expect(calls[0]?.url).toBe('https://api.brevo.com/v3/smtp/email');
+    expect((calls[0]?.init?.headers as Record<string, string> | undefined)?.['api-key']).toBe(
+      'xkeysib_secret',
+    );
+
+    const body = JSON.parse(String(calls[0]?.init?.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      sender: { email: 'no-reply@example.com', name: 'OTPaaS' },
+      to: [{ email: 'user@example.test' }],
+      subject: 'Your code',
+      htmlContent: '<p>123456</p>',
+      textContent: '123456',
+    });
+  });
+
+  it('throws with the status when Brevo rejects the message', async () => {
+    const { fetchImpl } = capture({ code: 'unauthorized', message: 'Key not found' }, 401);
+    const provider = new BrevoEmailProvider({
+      apiKey: 'xkeysib_bad',
+      fromEmail: 'no-reply@example.com',
+      fromName: 'OTPaaS',
+      fetchImpl,
+    });
+
+    await expect(provider.send(message)).rejects.toThrow(/brevo responded 401/);
+  });
+});
+
 describe('createEmailProvider', () => {
   const base = {
     fromEmail: 'no-reply@example.com',
@@ -130,6 +172,18 @@ describe('createEmailProvider', () => {
   it('builds Resend when a key is present', () => {
     expect(createEmailProvider({ ...base, provider: 'resend', resendApiKey: 're_x' }).name).toBe(
       'resend',
+    );
+  });
+
+  it('refuses Brevo without an API key', () => {
+    expect(() => createEmailProvider({ ...base, provider: 'brevo' })).toThrow(
+      /BREVO_API_KEY is required/,
+    );
+  });
+
+  it('builds Brevo when a key is present', () => {
+    expect(createEmailProvider({ ...base, provider: 'brevo', brevoApiKey: 'xkeysib_x' }).name).toBe(
+      'brevo',
     );
   });
 });

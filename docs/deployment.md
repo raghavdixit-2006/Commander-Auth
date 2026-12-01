@@ -113,6 +113,7 @@ copy-paste template.
 | Variable             | Notes                                                       |
 | -------------------- | ----------------------------------------------------------- |
 | `DATABASE_URL`       | PostgreSQL 17 connection string                             |
+| `DATABASE_POOL_MAX`  | Connections per process; default `10` (see below)           |
 | `REDIS_URL`          | Redis 7 connection string                                   |
 | `API_KEY_PEPPER`     | At least 32 characters; HMAC key for stored API key secrets |
 | `OTP_HMAC_SECRET`    | At least 32 characters; HMAC key for OTP codes              |
@@ -126,6 +127,31 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 Keep them in a secret manager. Rotating them has consequences — see
 [Secret rotation](#secret-rotation).
+
+Each API or worker process opens at most `DATABASE_POOL_MAX` connections
+(default `10`). Managed plans cap connections: a Supabase free project allows 60
+database connections and 200 pooler clients with a default pool of 15 per
+database. Two processes at 10 each leave plenty of headroom. When using the
+Supabase shared pooler, use **session mode** on port `5432` (not transaction mode
+on `6543`) so prepared statements keep working, and add `?sslmode=require`.
+
+Recent `pg` versions verify the certificate chain for `sslmode=require`, and
+Supabase's root certificate is not in Node's trust store. Add
+`&uselibpqcompat=true` to keep the older libpq meaning (encrypt without
+verifying), or install Supabase's CA certificate. Without one of the two,
+connections fail with `SELF_SIGNED_CERT_IN_CHAIN`.
+
+Supabase also reserves the `auth` schema for Supabase Auth, and this app has an
+`auth` schema of its own. Use a dedicated database inside the project instead of
+the default `postgres` database:
+
+```sql
+CREATE DATABASE otpaas;
+```
+
+Then point `DATABASE_URL` at `/otpaas`. The app's schemas stay separate from
+Supabase's internal ones, and migrations run unchanged. Supavisor supports
+custom databases in session mode.
 
 ### Server and hardening
 
@@ -163,11 +189,12 @@ Botkeep that inject the assigned HTTP port under that name.
 
 | Variable                   | Default                 | Notes                                     |
 | -------------------------- | ----------------------- | ----------------------------------------- |
-| `EMAIL_PROVIDER`           | `mailpit`               | `mailpit` locally, `resend` in production |
-| `EMAIL_FROM`               | `no-reply@otpaas.local` | Must be on a verified domain with Resend  |
-| `EMAIL_FROM_NAME`          | `OTPaaS`                | Sender name and fallback brand name       |
-| `MAILPIT_API_URL`          | `http://127.0.0.1:8025` | Mailpit HTTP API base URL                 |
-| `RESEND_API_KEY`           | —                       | Required when `EMAIL_PROVIDER=resend`     |
+| `EMAIL_PROVIDER`           | `mailpit`               | `mailpit` locally, `resend` or `brevo` in production |
+| `EMAIL_FROM`               | `no-reply@otpaas.local` | Verified Resend domain, or a verified Brevo sender       |
+| `EMAIL_FROM_NAME`          | `OTPaaS`                | Sender name and fallback brand name                      |
+| `MAILPIT_API_URL`          | `http://127.0.0.1:8025` | Mailpit HTTP API base URL                                |
+| `RESEND_API_KEY`           | —                       | Required when `EMAIL_PROVIDER=resend`                    |
+| `BREVO_API_KEY`            | —                       | Required when `EMAIL_PROVIDER=brevo`                     |
 | `EMAIL_MAX_ATTEMPTS`       | `5`                     | Provider attempts before `DEAD`           |
 | `EMAIL_RETRY_BASE_SECONDS` | `5`                     | First backoff delay, doubled per attempt  |
 | `EMAIL_RETRY_MAX_SECONDS`  | `300`                   | Backoff cap                               |
@@ -234,6 +261,38 @@ EMAIL_FROM_NAME=Your Product
 A 403 from Resend usually means the domain is not verified or the `from`
 address is not on the verified domain. Inspect `last_error` on the delivery
 row.
+
+### Production (Brevo, no domain required)
+
+Brevo can send before you own a domain. It verifies a single sender address
+instead of a whole domain.
+
+1. Create a Brevo account and finish account activation. Brevo may ask for a
+   phone number before it approves sending.
+2. Open **Settings → Senders, Domains, IPs → Senders → Add a sender**. Enter an
+   address you can read, then enter the 6-digit code Brevo emails you.
+3. Open **Settings → SMTP & API → API Keys** and create a v3 key. It starts with
+   `xkeysib-`. This is not the SMTP key.
+4. Configure:
+
+```
+EMAIL_PROVIDER=brevo
+BREVO_API_KEY=xkeysib-...
+EMAIL_FROM=you@example.com
+EMAIL_FROM_NAME=Your Product
+```
+
+5. Send one real OTP and confirm it arrives.
+
+While the sender domain is not authenticated, Brevo replaces the domain part
+of the From address with its own, for example
+`you@5000001.t-sender-sib.com`. Delivery still works, but users see an
+unfamiliar address. Authenticate a domain when you have one and Brevo uses
+your address unchanged.
+
+The free plan allows 300 emails per day. A 401 means the API key is wrong.
+`permission_denied` or "SMTP account is not yet activated" means the Brevo
+account is not approved for sending yet. In a delivery row, check `last_error`.
 
 ## Tenant dashboard
 
@@ -421,9 +480,10 @@ order by created_at desc
 limit 20;
 ```
 
-Check `last_error` first. Common causes: Resend domain not verified, wrong API
-key, provider outage. Replaying an old code is usually pointless because it has
-expired; fix the provider and let the next request generate a fresh code.
+Check `last_error` first. Common causes: Resend domain not verified, Brevo
+sender not verified, wrong API key, provider outage. Replaying an old code is
+usually pointless because it has expired; fix the provider and let the next
+request generate a fresh code.
 
 ### A tenant is suspended or a key is compromised
 
@@ -473,7 +533,7 @@ active in Neon; deleting a file does not invalidate a credential.
 - [ ] Database backups enabled and restore tested.
 - [ ] Log retention and PII policy agreed (logs redact common PII fields but not every custom `metadata` value).
 - [ ] Rate limits reviewed for the expected tenant traffic.
-- [ ] Resend domain verified and DMARC configured.
+- [ ] Email sender verified: Resend domain, or Brevo sender (and domain when available).
 
 ## Known gaps
 

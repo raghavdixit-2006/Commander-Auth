@@ -25,6 +25,10 @@ const envSchema = z
       .optional()
       .transform((value) => (value === undefined ? undefined : value === 'true')),
     DATABASE_URL: z.url(),
+    // Per-process pool size. Keep API + worker below the database plan's
+    // connection limit, especially behind a shared pooler.
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    DATABASE_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(5_000),
     REDIS_URL: z.url(),
 
     // HTTP hardening. The body limit caps JSON payloads (metadata is the only
@@ -85,12 +89,13 @@ const envSchema = z
     // How long a generate/resend `Idempotency-Key` replay stays valid.
     IDEMPOTENCY_TTL_SECONDS: z.coerce.number().int().min(60).max(604_800).default(86_400),
 
-    // Delivery. Mailpit is the local default; Resend is the production provider.
-    EMAIL_PROVIDER: z.enum(['mailpit', 'resend']).default('mailpit'),
+    // Delivery. Mailpit is the local default; Resend or Brevo in production.
+    EMAIL_PROVIDER: z.enum(['mailpit', 'resend', 'brevo']).default('mailpit'),
     EMAIL_FROM: z.email().default('no-reply@otpaas.local'),
     EMAIL_FROM_NAME: z.string().min(1).default('OTPaaS'),
     MAILPIT_API_URL: z.url().default('http://127.0.0.1:8025'),
     RESEND_API_KEY: optionalString,
+    BREVO_API_KEY: optionalString,
     EMAIL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
     EMAIL_RETRY_BASE_SECONDS: z.coerce.number().int().min(1).max(600).default(5),
     EMAIL_RETRY_MAX_SECONDS: z.coerce.number().int().min(1).max(3600).default(300),
