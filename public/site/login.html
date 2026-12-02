@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
     <title>Sign in — Commander Auth</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2338c6ec'/%3E%3Cg fill='%23060808'%3E%3Ccircle cx='10' cy='10' r='1.7'/%3E%3Ccircle cx='16' cy='10' r='1.7'/%3E%3Ccircle cx='22' cy='10' r='1.7'/%3E%3Ccircle cx='10' cy='16' r='1.7'/%3E%3Ccircle cx='16' cy='16' r='1.7'/%3E%3Ccircle cx='22' cy='16' r='1.7'/%3E%3Ccircle cx='10' cy='22' r='1.7'/%3E%3Ccircle cx='16' cy='22' r='1.7'/%3E%3Ccircle cx='22' cy='22' r='1.7'/%3E%3C/g%3E%3C/svg%3E"
+    />
     <link rel="stylesheet" href="/site.css" />
     <script src="/site-config.js"></script>
     <script type="module" src="/site.js"></script>
@@ -12,22 +16,50 @@
   <body data-page="login">
     <div class="auth-page">
       <aside class="auth-aside">
-        <a class="wordmark" href="/">
-          <span class="wordmark-mark" aria-hidden="true">OTP</span>
-          Commander Auth
+        <a class="brand" href="/" aria-label="Commander Auth home">
+          <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+            <rect width="28" height="28" rx="8.5" fill="currentColor" />
+            <g fill="#060808">
+              <circle cx="9" cy="9" r="1.55" />
+              <circle cx="14" cy="9" r="1.55" />
+              <circle cx="19" cy="9" r="1.55" />
+              <circle cx="9" cy="14" r="1.55" />
+              <circle cx="14" cy="14" r="1.55" />
+              <circle cx="19" cy="14" r="1.55" />
+              <circle cx="9" cy="19" r="1.55" />
+              <circle cx="14" cy="19" r="1.55" />
+              <circle cx="19" cy="19" r="1.55" />
+            </g>
+          </svg>
+          <span class="brand-name">Commander Auth</span>
         </a>
 
         <div class="auth-pitch">
-          <p class="eyebrow eyebrow-light">Tenant console</p>
-          <h1>Welcome back.</h1>
+          <p class="kicker kicker--light">Tenant console</p>
+          <h1>Every code,<br />every delivery.</h1>
           <p>
-            Sign in to manage projects, issue keys, and watch deliveries. Sessions are httpOnly
-            cookies, never tokens in local storage.
+            Sign in to manage projects, issue keys, and follow each message from the queue to the
+            inbox.
           </p>
           <ul class="auth-points">
-            <li>Switch organizations without signing out.</li>
-            <li>See verifications and delivery attempts as they happen.</li>
-            <li>Revoke a key the moment it leaks.</li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 12 5 5L20 7" />
+              </svg>
+              Switch organizations without signing out.
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 12 5 5L20 7" />
+              </svg>
+              Watch verifications and retries as they happen.
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 12 5 5L20 7" />
+              </svg>
+              Revoke a key the moment it leaks.
+            </li>
           </ul>
         </div>
 
@@ -36,10 +68,31 @@
 
       <main class="auth-main">
         <div class="auth-card">
-          <h2>Sign in</h2>
+          <div class="auth-mobile-brand">
+            <a class="brand" href="/" aria-label="Commander Auth home">
+              <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+                <rect width="28" height="28" rx="8.5" fill="currentColor" />
+                <g fill="#060808">
+                  <circle cx="9" cy="9" r="1.55" />
+                  <circle cx="14" cy="9" r="1.55" />
+                  <circle cx="19" cy="9" r="1.55" />
+                  <circle cx="9" cy="14" r="1.55" />
+                  <circle cx="14" cy="14" r="1.55" />
+                  <circle cx="19" cy="14" r="1.55" />
+                  <circle cx="9" cy="19" r="1.55" />
+                  <circle cx="14" cy="19" r="1.55" />
+                  <circle cx="19" cy="19" r="1.55" />
+                </g>
+              </svg>
+              <span class="brand-name">Commander Auth</span>
+            </a>
+          </div>
+
+          <p class="kicker">Welcome back</p>
+          <h1>Sign in</h1>
           <p class="auth-sub">Use the email and password you signed up with.</p>
 
-          <form class="form" id="loginForm" novalidate>
+          <form class="auth-form" id="loginForm" novalidate>
             <div class="field">
               <label for="email">Email</label>
               <input
@@ -48,6 +101,7 @@
                 type="email"
                 autocomplete="email"
                 maxlength="254"
+                placeholder="ada@example.com"
                 required
               />
             </div>
@@ -64,9 +118,11 @@
               />
             </div>
 
-            <p class="form-error" id="formError" role="alert"></p>
+            <p class="form-error" id="formError" role="alert" hidden></p>
 
-            <button type="submit" class="button primary wide" id="submit">Sign in</button>
+            <button type="submit" class="button button--dark button--wide" id="submit">
+              Sign in
+            </button>
           </form>
 
           <p class="auth-switch">New here? <a href="/signup">Create an account</a></p>

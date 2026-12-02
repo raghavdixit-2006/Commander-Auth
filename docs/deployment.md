@@ -183,22 +183,22 @@ Botkeep that inject the assigned HTTP port under that name.
 
 ### Email and worker
 
-| Variable                   | Default                 | Notes                                     |
-| -------------------------- | ----------------------- | ----------------------------------------- |
-| `EMAIL_PROVIDER`           | `mailpit`               | `mailpit` locally, `resend` or `brevo` in production |
-| `EMAIL_FROM`               | `no-reply@commander-auth.local` | Verified Resend domain, or a verified Brevo sender       |
-| `EMAIL_FROM_NAME`          | `Commander Auth`                | Sender name and fallback brand name                      |
-| `MAILPIT_API_URL`          | `http://127.0.0.1:8025` | Mailpit HTTP API base URL                                |
-| `RESEND_API_KEY`           | —                       | Required when `EMAIL_PROVIDER=resend`                    |
-| `BREVO_API_KEY`            | —                       | Required when `EMAIL_PROVIDER=brevo`                     |
-| `EMAIL_MAX_ATTEMPTS`       | `5`                     | Provider attempts before `DEAD`           |
-| `EMAIL_RETRY_BASE_SECONDS` | `5`                     | First backoff delay, doubled per attempt  |
-| `EMAIL_RETRY_MAX_SECONDS`  | `300`                   | Backoff cap                               |
-| `WORKER_POLL_INTERVAL_MS`  | `2000`                  | Worker loop interval                      |
-| `WORKER_BATCH_SIZE`        | `20`                    | Rows claimed per stage per pass           |
-| `OUTBOX_MAX_ATTEMPTS`      | `10`                    | Handoff claims before `DEAD`              |
-| `OUTBOX_LEASE_SECONDS`     | `60`                    | Outbox claim lease                        |
-| `EMAIL_LEASE_SECONDS`      | `60`                    | In-flight provider-send lease             |
+| Variable                   | Default                         | Notes                                                |
+| -------------------------- | ------------------------------- | ---------------------------------------------------- |
+| `EMAIL_PROVIDER`           | `mailpit`                       | `mailpit` locally, `resend` or `brevo` in production |
+| `EMAIL_FROM`               | `no-reply@commander-auth.local` | Verified Resend domain, or a verified Brevo sender   |
+| `EMAIL_FROM_NAME`          | `Commander Auth`                | Sender name and fallback brand name                  |
+| `MAILPIT_API_URL`          | `http://127.0.0.1:8025`         | Mailpit HTTP API base URL                            |
+| `RESEND_API_KEY`           | —                               | Required when `EMAIL_PROVIDER=resend`                |
+| `BREVO_API_KEY`            | —                               | Required when `EMAIL_PROVIDER=brevo`                 |
+| `EMAIL_MAX_ATTEMPTS`       | `5`                             | Provider attempts before `DEAD`                      |
+| `EMAIL_RETRY_BASE_SECONDS` | `5`                             | First backoff delay, doubled per attempt             |
+| `EMAIL_RETRY_MAX_SECONDS`  | `300`                           | Backoff cap                                          |
+| `WORKER_POLL_INTERVAL_MS`  | `2000`                          | Worker loop interval                                 |
+| `WORKER_BATCH_SIZE`        | `20`                            | Rows claimed per stage per pass                      |
+| `OUTBOX_MAX_ATTEMPTS`      | `10`                            | Handoff claims before `DEAD`                         |
+| `OUTBOX_LEASE_SECONDS`     | `60`                            | Outbox claim lease                                   |
+| `EMAIL_LEASE_SECONDS`      | `60`                            | In-flight provider-send lease                        |
 
 ### Ops and retention
 

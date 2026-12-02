@@ -29,19 +29,21 @@ export interface SiteAssets {
   css: string;
   js: string;
   config: string;
+  font: Buffer;
 }
 
 export async function loadSiteAssets(root = DEFAULT_ROOT): Promise<SiteAssets> {
-  const [index, signup, login, css, js, config] = await Promise.all([
+  const [index, signup, login, css, js, config, font] = await Promise.all([
     readFile(join(root, 'index.html'), 'utf8'),
     readFile(join(root, 'signup.html'), 'utf8'),
     readFile(join(root, 'login.html'), 'utf8'),
     readFile(join(root, 'site.css'), 'utf8'),
     readFile(join(root, 'site.js'), 'utf8'),
     readFile(join(root, 'config.js'), 'utf8'),
+    readFile(join(root, 'fonts', 'figtree-latin-var.woff2')),
   ]);
 
-  return { index, signup, login, css, js, config };
+  return { index, signup, login, css, js, config, font };
 }
 
 export interface SiteOptions {
@@ -83,5 +85,14 @@ export function registerSite<L extends FastifyBaseLogger>(
 
   app.get('/site-config.js', async (_request, reply) =>
     reply.headers(headers).type('text/javascript; charset=utf-8').send(options.assets.config),
+  );
+
+  // Figtree is self-hosted because the content security policy forbids a font
+  // CDN. The file is the variable Latin subset (weights 100-900).
+  app.get('/fonts/figtree-latin-var.woff2', async (_request, reply) =>
+    reply
+      .headers({ 'cache-control': 'public, max-age=31536000, immutable' })
+      .type('font/woff2')
+      .send(options.assets.font),
   );
 }

@@ -229,28 +229,32 @@ function initials(name) {
 }
 
 function icon(name, className = 'icon') {
+  // Paths from the Lucide set (the same artwork react-icons/lu exposes).
   const paths = {
-    refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>',
-    plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
-    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
-    trash: '<path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="m6 7 1 13h10l1-13"/>',
-    check: '<path d="m5 12 5 5L20 7"/>',
+    refresh:
+      '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+    plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    trash:
+      '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
     alert:
-      '<path d="M12 8v5"/><circle cx="12" cy="16.5" r=".9" fill="currentColor" stroke="none"/><path d="M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
-    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
-    code: '<path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/>',
-    shield: '<path d="M12 3 5 6v6c0 4 3 7 7 8 4-1 7-4 7-8V6Z"/>',
-    key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.8 12.2 8.2-8.2"/><path d="m16 4 4 4"/>',
-    chart: '<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-5 3 3 4-6"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    arrow: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+      '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    code: '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>',
+    shield:
+      '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+    key: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+    chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
     folder:
-      '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/>',
+      '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
     building:
-      '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M8 7h4"/><path d="M8 11h4"/><path d="M8 15h4"/><path d="M2 21h20"/>',
+      '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
   };
 
-  return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? ''}</svg>`;
+  return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? ''}</svg>`;
 }
 
 function pill(label, tone) {
@@ -656,6 +660,10 @@ function skeletonTable() {
   return '<div class="skeleton skeleton-table"></div>';
 }
 
+function errorRow(colspan, message) {
+  return `<tr><td colspan="${colspan}"><div class="table-empty table-empty--error"><span class="table-empty__icon">${icon('alert')}</span><span class="table-empty__title">${esc(message)}</span><span class="table-empty__hint">Refresh to try again.</span></div></td></tr>`;
+}
+
 // ---------------------------------------------------------------------------
 // Overview
 // ---------------------------------------------------------------------------
@@ -745,7 +753,7 @@ async function renderOverview(token) {
   const window = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
   const previousWindow = `from=${encodeURIComponent(previousFrom.toISOString())}&to=${encodeURIComponent(previousTo.toISOString())}`;
 
-  const [summary, previous, series, recentVerifications, recentDeliveries] = await Promise.all([
+  const results = await Promise.allSettled([
     api(`/v1/usage/summary?${window}`),
     api(`/v1/usage/summary?${previousWindow}`),
     api(`/v1/usage/series?${window}&interval=day`),
@@ -757,19 +765,41 @@ async function renderOverview(token) {
     return;
   }
 
-  state.series = series.points;
-  state.chartInterval = 'day';
+  // The summary is the only response the page cannot render without. Every
+  // other section degrades to an inline message so a single failing endpoint
+  // (for example delivery history while the mail worker is down) never blanks
+  // the whole Overview.
+  const summaryResult = results[0];
+
+  if (summaryResult.status === 'rejected') {
+    throw summaryResult.reason;
+  }
+
+  const summary = summaryResult.value;
+  const previous = results[1].status === 'fulfilled' ? results[1].value : null;
+  const series = results[2].status === 'fulfilled' ? results[2].value : null;
+  const recentVerifications = results[3].status === 'fulfilled' ? results[3].value : null;
+  const recentDeliveries = results[4].status === 'fulfilled' ? results[4].value : null;
+
+  if (series) {
+    state.series = series.points;
+    state.chartInterval = 'day';
+  }
 
   const generated = summary.counts['otp.generated'] ?? 0;
   const verified = summary.counts['otp.verified'] ?? 0;
   const sent = summary.counts['email.sent'] ?? 0;
   const failed = summary.counts['email.failed'] ?? 0;
-  const previousGenerated = previous.counts['otp.generated'] ?? 0;
-  const previousVerified = previous.counts['otp.verified'] ?? 0;
   const rate = generated === 0 ? 0 : (verified / generated) * 100;
 
-  const verificationRows =
-    recentVerifications.items.length === 0
+  const comparedWithPrevious = (current, key) =>
+    previous
+      ? `${deltaMeta(current, previous.counts[key] ?? 0)} <span>vs previous ${state.range}d</span>`
+      : '<span>Comparison unavailable</span>';
+
+  const verificationRows = !recentVerifications
+    ? errorRow(3, 'Could not load recent verifications.')
+    : recentVerifications.items.length === 0
       ? `<tr><td colspan="3"><div class="table-empty">No verifications yet.</div></td></tr>`
       : recentVerifications.items
           .map(
@@ -782,8 +812,9 @@ async function renderOverview(token) {
           )
           .join('');
 
-  const deliveryRows =
-    recentDeliveries.items.length === 0
+  const deliveryRows = !recentDeliveries
+    ? errorRow(3, 'Could not load recent deliveries.')
+    : recentDeliveries.items.length === 0
       ? `<tr><td colspan="3"><div class="table-empty">No deliveries yet.</div></td></tr>`
       : recentDeliveries.items
           .map(
@@ -801,13 +832,13 @@ async function renderOverview(token) {
       ${kpiCard({
         label: 'OTP generated',
         value: formatNumber(generated),
-        meta: `${deltaMeta(generated, previousGenerated)} <span>vs previous ${state.range}d</span>`,
+        meta: comparedWithPrevious(generated, 'otp.generated'),
         iconName: 'code',
       })}
       ${kpiCard({
         label: 'Verified',
         value: formatNumber(verified),
-        meta: `${deltaMeta(verified, previousVerified)} <span>vs previous ${state.range}d</span>`,
+        meta: comparedWithPrevious(verified, 'otp.verified'),
         iconName: 'check',
       })}
       ${kpiCard({
@@ -841,7 +872,11 @@ async function renderOverview(token) {
           <span><i class="legend-swatch swatch-verified"></i>Verified</span>
         </div>
       </div>
-      <div class="chart-wrap" id="usageChart"></div>
+      ${
+        series
+          ? '<div class="chart-wrap" id="usageChart"></div>'
+          : '<div class="table-empty table-empty--error">Could not load the usage series. The totals above are still current.</div>'
+      }
     </div>
 
     <div class="grid-2">
@@ -880,7 +915,7 @@ async function renderOverview(token) {
 
   const chart = document.getElementById('usageChart');
 
-  if (chart) {
+  if (chart && series) {
     mountChart(chart, series.points, 'day');
   }
 }
@@ -896,7 +931,8 @@ function niceCeil(value) {
 
   const exponent = 10 ** Math.floor(Math.log10(value));
   const fraction = value / exponent;
-  const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+  const steps = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  const nice = steps.find((step) => fraction <= step) ?? 10;
 
   return nice * exponent;
 }
@@ -1576,7 +1612,7 @@ function keysTable() {
   }
 
   return `
-    <div class="card table-card">
+    <div class="card table-card table-card--keys">
       <div class="table-scroll">
         <table>
           <thead>
@@ -1951,7 +1987,7 @@ async function renderBranding(token) {
             <button type="submit" class="button primary" id="brandingSave">Save changes</button>
             <button type="button" class="button" id="brandingReset">Reset</button>
             <span class="spacer"></span>
-            <span class="dim">Read-only: ${esc(profile.companyName)} · ${esc(profile.email)}</span>
+            <span class="dim form-meta">Read-only: ${esc(profile.companyName)}<br />${esc(profile.email)}</span>
           </div>
         </div>
       </form>

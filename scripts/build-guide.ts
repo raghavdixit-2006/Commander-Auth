@@ -271,7 +271,19 @@ export function renderPage(body: string): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
+    <meta name="robots" content="noindex, nofollow" />
     <title>Commander Auth · User guide</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2338c6ec'/%3E%3Cg fill='%23060808'%3E%3Ccircle cx='10' cy='10' r='1.7'/%3E%3Ccircle cx='16' cy='10' r='1.7'/%3E%3Ccircle cx='22' cy='10' r='1.7'/%3E%3Ccircle cx='10' cy='16' r='1.7'/%3E%3Ccircle cx='16' cy='16' r='1.7'/%3E%3Ccircle cx='22' cy='16' r='1.7'/%3E%3Ccircle cx='10' cy='22' r='1.7'/%3E%3Ccircle cx='16' cy='22' r='1.7'/%3E%3Ccircle cx='22' cy='22' r='1.7'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <link
+      rel="preload"
+      href="/fonts/figtree-latin-var.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="guide.css" />
   </head>
   <body>
@@ -279,6 +291,7 @@ export function renderPage(body: string): string {
       <a class="doc-brand" href="./">
         <span class="doc-mark" aria-hidden="true"></span>
         <span class="doc-wordmark">Commander Auth</span>
+        <span class="doc-tag">User guide</span>
       </a>
       <a class="doc-back" href="./">Back to console</a>
     </header>

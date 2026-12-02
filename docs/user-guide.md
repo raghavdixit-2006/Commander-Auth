@@ -166,12 +166,12 @@ the operator.
 
 Plan for these four outcomes:
 
-| Outcome                | What your app should say                                     |
-| ---------------------- | ------------------------------------------------------------ |
-| `INVALID_CODE`         | "That code is wrong. You have N tries left."                 |
-| `VERIFICATION_EXPIRED` | "That code expired. Send a new one."                         |
-| `RATE_LIMITED`         | "Too many requests. Try again in N seconds."                 |
-| `VERIFICATION_NOT_ACTIVE` | "That code was already used. Start again."                |
+| Outcome                   | What your app should say                     |
+| ------------------------- | -------------------------------------------- |
+| `INVALID_CODE`            | "That code is wrong. You have N tries left." |
+| `VERIFICATION_EXPIRED`    | "That code expired. Send a new one."         |
+| `RATE_LIMITED`            | "Too many requests. Try again in N seconds." |
+| `VERIFICATION_NOT_ACTIVE` | "That code was already used. Start again."   |
 
 ## A server module you can copy
 
@@ -341,10 +341,10 @@ Interactive documentation is at `/docs`. The raw OpenAPI document is at
 
 `POST /v1/otp/generate`
 
-| Field      | Type   | Required | Notes                          |
-| ---------- | ------ | -------- | ------------------------------ |
-| `email`    | string | yes      | Recipient address              |
-| `metadata` | object | no       | String values carried through  |
+| Field      | Type   | Required | Notes                         |
+| ---------- | ------ | -------- | ----------------------------- |
+| `email`    | string | yes      | Recipient address             |
+| `metadata` | object | no       | String values carried through |
 
 Returns `201` with the verification. The `location` header points at the new
 verification.
@@ -353,9 +353,9 @@ verification.
 
 `POST /v1/otp/verify`
 
-| Field            | Type   | Required | Notes           |
-| ---------------- | ------ | -------- | --------------- |
-| `verificationId` | uuid   | yes      | From `generate` |
+| Field            | Type   | Required | Notes            |
+| ---------------- | ------ | -------- | ---------------- |
+| `verificationId` | uuid   | yes      | From `generate`  |
 | `code`           | string | yes      | Exactly 6 digits |
 
 Returns `200` with `status: "VERIFIED"` and `attemptsRemaining`.
@@ -481,13 +481,13 @@ created. Click **New project** to add one.
 
 ### API keys
 
-| Field     | What it does                                                |
-| --------- | ----------------------------------------------------------- |
-| Label     | A name you will recognise, such as `Production server`      |
-| Project   | The app that uses the key. `No project` keeps tenant-wide.  |
-| Live/Test | A label for your own workflow                               |
-| Scopes    | Permissions the key carries                                 |
-| Expiry    | Never, 30 days, 90 days, or 1 year                          |
+| Field     | What it does                                               |
+| --------- | ---------------------------------------------------------- |
+| Label     | A name you will recognise, such as `Production server`     |
+| Project   | The app that uses the key. `No project` keeps tenant-wide. |
+| Live/Test | A label for your own workflow                              |
+| Scopes    | Permissions the key carries                                |
+| Expiry    | Never, 30 days, 90 days, or 1 year                         |
 
 Rules:
 
@@ -531,21 +531,21 @@ Use this page when a user says "I never got the email". Check `lastError` first.
 
 ### Branding
 
-| Field       | Rule                                                                  |
-| ----------- | --------------------------------------------------------------------- |
-| Sender name | 1–100 characters. Empty falls back to your company name.              |
-| Logo URL    | Must start with `https://`. A square image at least 64×64 works best. |
-| Brand colour| Six-digit hex, for example `#2563EB`.                                 |
+| Field        | Rule                                                                  |
+| ------------ | --------------------------------------------------------------------- |
+| Sender name  | 1–100 characters. Empty falls back to your company name.              |
+| Logo URL     | Must start with `https://`. A square image at least 64×64 works best. |
+| Brand colour | Six-digit hex, for example `#2563EB`.                                 |
 
 The next email your organization sends uses the new branding.
 
 ### Roles and scopes
 
-| Role     | Can do                                                               |
-| -------- | -------------------------------------------------------------------- |
-| `OWNER`  | Everything, including deleting projects.                             |
-| `ADMIN`  | Everything an owner can do with projects and keys.                   |
-| `MEMBER` | Send and read codes, read usage. Cannot create projects or keys.     |
+| Role     | Can do                                                           |
+| -------- | ---------------------------------------------------------------- |
+| `OWNER`  | Everything, including deleting projects.                         |
+| `ADMIN`  | Everything an owner can do with projects and keys.               |
+| `MEMBER` | Send and read codes, read usage. Cannot create projects or keys. |
 
 | Scope          | Allows                                            |
 | -------------- | ------------------------------------------------- |
@@ -610,21 +610,21 @@ Every error is an RFC 9457 problem document:
 Branch on `code`, not on `title` or `detail`. Quote `requestId` when you ask for
 help.
 
-| Status | Code                        | Meaning                                      | What to do                              |
-| ------ | --------------------------- | -------------------------------------------- | --------------------------------------- |
-| 400    | `VALIDATION_ERROR`          | A field is missing or malformed.             | Read `errors[]`.                        |
-| 400    | `INVALID_IDEMPOTENCY_KEY`   | The key has a bad format.                    | Use `A–Z a–z 0–9 . _ : -`.              |
-| 401    | `UNAUTHORIZED`              | No valid key or session.                     | Send a key, or sign in again.           |
-| 401    | `INVALID_CODE`              | The user typed the wrong code.               | Show the message with tries left.       |
-| 403    | `INSUFFICIENT_SCOPE`        | The key lacks a scope this route needs.      | Use a key with that scope.              |
-| 403    | `CLIENT_SUSPENDED`          | The organization is suspended.               | Contact the operator.                   |
-| 403    | `INVALID_ORIGIN`            | A cookie request came from another origin.   | Use the console on the API host.        |
-| 404    | `VERIFICATION_NOT_FOUND`    | No such verification for this organization.  | Check the id.                           |
-| 409    | `VERIFICATION_NOT_ACTIVE`   | The code is already verified or invalidated. | Start a new verification.               |
-| 409    | `IDEMPOTENCY_KEY_REUSED`    | Same key, different body.                    | Use a new key.                          |
-| 410    | `VERIFICATION_EXPIRED`      | The 5-minute window closed.                  | Generate a new code.                    |
-| 429    | `RATE_LIMITED`              | A limit was hit.                             | Wait for `retry-after` seconds.         |
-| 429    | `TOO_MANY_ATTEMPTS`         | The user used every try.                     | Generate a new verification.            |
+| Status | Code                      | Meaning                                      | What to do                        |
+| ------ | ------------------------- | -------------------------------------------- | --------------------------------- |
+| 400    | `VALIDATION_ERROR`        | A field is missing or malformed.             | Read `errors[]`.                  |
+| 400    | `INVALID_IDEMPOTENCY_KEY` | The key has a bad format.                    | Use `A–Z a–z 0–9 . _ : -`.        |
+| 401    | `UNAUTHORIZED`            | No valid key or session.                     | Send a key, or sign in again.     |
+| 401    | `INVALID_CODE`            | The user typed the wrong code.               | Show the message with tries left. |
+| 403    | `INSUFFICIENT_SCOPE`      | The key lacks a scope this route needs.      | Use a key with that scope.        |
+| 403    | `CLIENT_SUSPENDED`        | The organization is suspended.               | Contact the operator.             |
+| 403    | `INVALID_ORIGIN`          | A cookie request came from another origin.   | Use the console on the API host.  |
+| 404    | `VERIFICATION_NOT_FOUND`  | No such verification for this organization.  | Check the id.                     |
+| 409    | `VERIFICATION_NOT_ACTIVE` | The code is already verified or invalidated. | Start a new verification.         |
+| 409    | `IDEMPOTENCY_KEY_REUSED`  | Same key, different body.                    | Use a new key.                    |
+| 410    | `VERIFICATION_EXPIRED`    | The 5-minute window closed.                  | Generate a new code.              |
+| 429    | `RATE_LIMITED`            | A limit was hit.                             | Wait for `retry-after` seconds.   |
+| 429    | `TOO_MANY_ATTEMPTS`       | The user used every try.                     | Generate a new verification.      |
 
 ## Safety rules
 

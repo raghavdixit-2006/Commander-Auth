@@ -20,11 +20,11 @@ The API key must stay on the server. Never ship it to a browser or a mobile app.
 
 You need:
 
-| Thing | Where to get it |
-| ----- | --------------- |
-| API host | Your Commander Auth URL, for example `https://commander-auth-api.botkeep.app` |
-| API key | Console → **API keys** → **Create key**. Use `otp:write` and `otp:read` |
-| Node 18+ or Python 3.10+ | The recipes use the built-in HTTP client |
+| Thing                    | Where to get it                                                               |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| API host                 | Your Commander Auth URL, for example `https://commander-auth-api.botkeep.app` |
+| API key                  | Console → **API keys** → **Create key**. Use `otp:write` and `otp:read`       |
+| Node 18+ or Python 3.10+ | The recipes use the built-in HTTP client                                      |
 
 Set two environment variables on the server:
 
@@ -40,12 +40,12 @@ creation step by step. The full API reference is at `/docs`.
 
 These are the exact shapes the recipes rely on. Do not invent fields.
 
-| Call | Body | Success |
-| ---- | ---- | ------- |
-| `POST /v1/otp/generate` | `{ "email": "...", "metadata": { "userId": "..." } }` | `201` + verification |
-| `POST /v1/otp/verify` | `{ "verificationId": "...", "code": "123456" }` | `200` + verification |
-| `POST /v1/otp/resend` | `{ "verificationId": "..." }` | `200` + verification |
-| `GET /v1/otp/verifications/:id` | — | `200` + verification |
+| Call                            | Body                                                  | Success              |
+| ------------------------------- | ----------------------------------------------------- | -------------------- |
+| `POST /v1/otp/generate`         | `{ "email": "...", "metadata": { "userId": "..." } }` | `201` + verification |
+| `POST /v1/otp/verify`           | `{ "verificationId": "...", "code": "123456" }`       | `200` + verification |
+| `POST /v1/otp/resend`           | `{ "verificationId": "..." }`                         | `200` + verification |
+| `GET /v1/otp/verifications/:id` | —                                                     | `200` + verification |
 
 A verification looks like this:
 
@@ -67,14 +67,14 @@ The verify response also has `attemptsRemaining`.
 Errors are RFC 9457 problem documents. Branch on `code`, never on `detail`
 text, because `detail` changes with the number of tries left.
 
-| Status | Code | Meaning |
-| ------ | ---- | ------- |
-| `400` | `VALIDATION_ERROR` | A field is missing or malformed |
-| `401` | `INVALID_CODE` | The user typed the wrong code |
-| `409` | `VERIFICATION_NOT_ACTIVE` | The code is used up |
-| `410` | `VERIFICATION_EXPIRED` | The 5-minute window closed |
-| `429` | `RATE_LIMITED` | A limit was hit; read `retry-after` |
-| `429` | `TOO_MANY_ATTEMPTS` | Every try was used |
+| Status | Code                      | Meaning                             |
+| ------ | ------------------------- | ----------------------------------- |
+| `400`  | `VALIDATION_ERROR`        | A field is missing or malformed     |
+| `401`  | `INVALID_CODE`            | The user typed the wrong code       |
+| `409`  | `VERIFICATION_NOT_ACTIVE` | The code is used up                 |
+| `410`  | `VERIFICATION_EXPIRED`    | The 5-minute window closed          |
+| `429`  | `RATE_LIMITED`            | A limit was hit; read `retry-after` |
+| `429`  | `TOO_MANY_ATTEMPTS`       | Every try was used                  |
 
 ## Express (Node.js)
 
@@ -128,11 +128,9 @@ async function call(path, body) {
 export const sendOtp = (email, metadata) =>
   call('/v1/otp/generate', metadata ? { email, metadata } : { email });
 
-export const verifyOtp = (verificationId, code) =>
-  call('/v1/otp/verify', { verificationId, code });
+export const verifyOtp = (verificationId, code) => call('/v1/otp/verify', { verificationId, code });
 
-export const resendOtp = (verificationId) =>
-  call('/v1/otp/resend', { verificationId });
+export const resendOtp = (verificationId) => call('/v1/otp/resend', { verificationId });
 ```
 
 ### 2. The routes
@@ -159,7 +157,9 @@ app.post('/api/auth/send-code', async (request, response) => {
   const { email } = request.body;
 
   if (typeof email !== 'string' || email.length > 254) {
-    return response.status(400).json({ error: 'VALIDATION_ERROR', message: 'Enter an email address.' });
+    return response
+      .status(400)
+      .json({ error: 'VALIDATION_ERROR', message: 'Enter an email address.' });
   }
 
   try {
@@ -186,7 +186,9 @@ app.post('/api/auth/verify-code', async (request, response) => {
   }
 
   if (typeof code !== 'string' || !/^\d{6}$/.test(code)) {
-    return response.status(400).json({ error: 'VALIDATION_ERROR', message: 'Enter the 6-digit code.' });
+    return response
+      .status(400)
+      .json({ error: 'VALIDATION_ERROR', message: 'Enter the 6-digit code.' });
   }
 
   try {
@@ -235,11 +237,15 @@ function handleOtpError(error, response) {
   }
 
   if (error.code === 'VERIFICATION_EXPIRED' || error.code === 'VERIFICATION_NOT_ACTIVE') {
-    return response.status(410).json({ error: error.code, message: 'That code is no longer valid.' });
+    return response
+      .status(410)
+      .json({ error: error.code, message: 'That code is no longer valid.' });
   }
 
   console.error('Commander Auth error', error.code, error.status);
-  return response.status(502).json({ error: 'OTP_UNAVAILABLE', message: 'Could not reach the code service.' });
+  return response
+    .status(502)
+    .json({ error: 'OTP_UNAVAILABLE', message: 'Could not reach the code service.' });
 }
 ```
 
@@ -289,7 +295,11 @@ export class OtpError extends Error {
   status: number;
   retryAfter: string | null;
 
-  constructor(payload: { detail?: string; code?: string }, status: number, retryAfter: string | null) {
+  constructor(
+    payload: { detail?: string; code?: string },
+    status: number,
+    retryAfter: string | null,
+  ) {
     super(payload.detail ?? `Commander Auth responded ${status}`);
     this.code = payload.code ?? 'UNKNOWN';
     this.status = status;
@@ -377,7 +387,10 @@ function otpErrorResponse(error: unknown) {
     if (error.code === 'RATE_LIMITED') {
       return NextResponse.json(
         { error: error.code, message: 'Too many requests. Try again shortly.' },
-        { status: 429, headers: error.retryAfter ? { 'retry-after': error.retryAfter } : undefined },
+        {
+          status: 429,
+          headers: error.retryAfter ? { 'retry-after': error.retryAfter } : undefined,
+        },
       );
     }
 
@@ -445,7 +458,10 @@ export async function POST(request: Request) {
     if (error instanceof OtpError && error.code === 'RATE_LIMITED') {
       return NextResponse.json(
         { error: error.code, message: 'Too many requests.' },
-        { status: 429, headers: error.retryAfter ? { 'retry-after': error.retryAfter } : undefined },
+        {
+          status: 429,
+          headers: error.retryAfter ? { 'retry-after': error.retryAfter } : undefined,
+        },
       );
     }
 
@@ -517,7 +533,12 @@ export function EmailCodeForm() {
   if (step === 'email') {
     return (
       <form onSubmit={sendCode}>
-        <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+        <input
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+        />
         <button type="submit">Send code</button>
         {message && <p role="alert">{message}</p>}
       </form>
@@ -775,12 +796,12 @@ after 3 resends and ask the user to start over.
 
 ### Do not trust the browser
 
-| Bad | Why |
-| --- | --- |
-| `NEXT_PUBLIC_CAUTH_API_KEY` | The key is in the JavaScript bundle |
-| Key in a mobile app | Anyone can extract it from the package |
-| `verificationId` in a hidden field | Another user can submit it |
-| Code written to logs | Logs are copied, shipped, and kept |
+| Bad                                | Why                                    |
+| ---------------------------------- | -------------------------------------- |
+| `NEXT_PUBLIC_CAUTH_API_KEY`        | The key is in the JavaScript bundle    |
+| Key in a mobile app                | Anyone can extract it from the package |
+| `verificationId` in a hidden field | Another user can submit it             |
+| Code written to logs               | Logs are copied, shipped, and kept     |
 
 ### Testing without real email
 

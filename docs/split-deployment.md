@@ -276,7 +276,7 @@ server will not send the header for an unlisted origin.
 | --------------------------------- | ------------------------------------------------------------------------------------ |
 | CORS error in the browser         | Origin mismatch. Compare scheme, host, and port exactly. Restart after env changes.  |
 | Preflight returns 404             | CORS plugin not registered, or a proxy strips `Origin` / `Access-Control-Request-*`. |
-| Console calls the Vercel domain   | `CAUTH_API_BASE_URL` was empty at build time. Set it and redeploy without cache.    |
+| Console calls the Vercel domain   | `CAUTH_API_BASE_URL` was empty at build time. Set it and redeploy without cache.     |
 | `401` after sign-in               | Key lacks a scope such as `usage:read` or `keys:manage`.                             |
 | API starts then exits             | Missing required env, or Postgres/Redis unreachable. Check the Botkeep console.      |
 | `500` / `503` on every route      | Migrations not applied, or a dependency is down. Run `node dist/migrate.js`.         |

@@ -71,16 +71,16 @@ pnpm dev        # API in this terminal
 pnpm worker     # delivery worker in a second terminal
 ```
 
-| Service        | Address                              |
-| -------------- | ------------------------------------ |
-| API            | http://localhost:8080                |
-| Tenant console | http://localhost:8080/dashboard/     |
-| API docs       | http://localhost:8080/docs           |
-| API metrics    | http://localhost:8080/metrics        |
-| Worker metrics | http://localhost:9464/metrics        |
-| Mailpit UI     | http://localhost:8025                |
+| Service        | Address                            |
+| -------------- | ---------------------------------- |
+| API            | http://localhost:8080              |
+| Tenant console | http://localhost:8080/dashboard/   |
+| API docs       | http://localhost:8080/docs         |
+| API metrics    | http://localhost:8080/metrics      |
+| Worker metrics | http://localhost:9464/metrics      |
+| Mailpit UI     | http://localhost:8025              |
 | PostgreSQL     | localhost:5433 (`cauth` / `cauth`) |
-| Redis          | localhost:6379                       |
+| Redis          | localhost:6379                     |
 
 Copy `.env.example` to `.env` and adjust as needed. `.env` is gitignored.
 
@@ -199,14 +199,14 @@ endpoints reachable only from trusted networks.
 
 Core series:
 
-| Metric                                      | Meaning                                          |
-| ------------------------------------------- | ------------------------------------------------ |
+| Metric                                     | Meaning                                          |
+| ------------------------------------------ | ------------------------------------------------ |
 | `cauth_http_requests_total`                | Requests by method, route template, and status   |
 | `cauth_http_request_duration_seconds`      | Request latency histogram                        |
 | `cauth_http_errors_total`                  | Error responses by stable `code` and status      |
 | `cauth_email_deliveries_total`             | Provider attempts: `sent`, `retry`, or `dead`    |
 | `cauth_worker_heartbeat_timestamp_seconds` | Last successful worker heartbeat, as a Unix time |
-| `cauth_process_*`, `cauth_nodejs_*`       | CPU, memory, GC, event loop, and runtime metrics |
+| `cauth_process_*`, `cauth_nodejs_*`        | CPU, memory, GC, event loop, and runtime metrics |
 
 Labels use route templates such as `/v1/otp/verifications/:id`, never raw URLs,
 so cardinality stays bounded and ids or email addresses never appear.
