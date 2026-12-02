@@ -91,8 +91,8 @@ const envSchema = z
 
     // Delivery. Mailpit is the local default; Resend or Brevo in production.
     EMAIL_PROVIDER: z.enum(['mailpit', 'resend', 'brevo']).default('mailpit'),
-    EMAIL_FROM: z.email().default('no-reply@otpaas.local'),
-    EMAIL_FROM_NAME: z.string().min(1).default('OTPaaS'),
+    EMAIL_FROM: z.email().default('no-reply@commander-auth.local'),
+    EMAIL_FROM_NAME: z.string().min(1).default('Commander Auth'),
     MAILPIT_API_URL: z.url().default('http://127.0.0.1:8025'),
     RESEND_API_KEY: optionalString,
     BREVO_API_KEY: optionalString,

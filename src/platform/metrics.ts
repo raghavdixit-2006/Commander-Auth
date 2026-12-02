@@ -37,14 +37,14 @@ export function createHttpMetrics(): HttpMetrics {
   const registry = createRegistry();
 
   const httpRequests = new Counter({
-    name: 'otpaas_http_requests_total',
+    name: 'cauth_http_requests_total',
     help: 'HTTP requests by method, route template, and status code.',
     labelNames: ['method', 'route', 'status'],
     registers: [registry],
   });
 
   const httpDuration = new Histogram({
-    name: 'otpaas_http_request_duration_seconds',
+    name: 'cauth_http_request_duration_seconds',
     help: 'HTTP request duration in seconds.',
     labelNames: ['method', 'route', 'status'],
     buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
@@ -52,7 +52,7 @@ export function createHttpMetrics(): HttpMetrics {
   });
 
   const httpErrors = new Counter({
-    name: 'otpaas_http_errors_total',
+    name: 'cauth_http_errors_total',
     help: 'Error responses by route template, stable error code, and status code.',
     labelNames: ['route', 'code', 'status'],
     registers: [registry],
@@ -66,14 +66,14 @@ export function createWorkerMetrics(): WorkerMetrics {
   const registry = createRegistry();
 
   const emailDeliveries = new Counter({
-    name: 'otpaas_email_deliveries_total',
+    name: 'cauth_email_deliveries_total',
     help: 'Email delivery attempts by provider and outcome (sent, retry, dead).',
     labelNames: ['provider', 'outcome'],
     registers: [registry],
   });
 
   const workerHeartbeat = new Gauge({
-    name: 'otpaas_worker_heartbeat_timestamp_seconds',
+    name: 'cauth_worker_heartbeat_timestamp_seconds',
     help: 'Unix timestamp of the last successful delivery worker heartbeat.',
     registers: [registry],
   });
@@ -85,8 +85,8 @@ function createRegistry(): Registry {
   const registry = new Registry();
 
   // CPU, memory, GC, event loop lag, and file descriptors. The prefix keeps
-  // every series under the same `otpaas_` namespace.
-  collectDefaultMetrics({ register: registry, prefix: 'otpaas_' });
+  // every series under the same `cauth_` namespace.
+  collectDefaultMetrics({ register: registry, prefix: 'cauth_' });
 
   return registry;
 }
@@ -169,7 +169,7 @@ export function registerMetricsRoute<L extends FastifyBaseLogger>(
         .header('www-authenticate', 'Bearer')
         .type('application/problem+json')
         .send({
-          type: 'https://otpaas.dev/problems/unauthorized',
+          type: 'https://commander-auth.dev/problems/unauthorized',
           title: 'UNAUTHORIZED',
           status: 401,
           detail: 'A valid metrics token is required.',

@@ -9,19 +9,19 @@ if (existsSync('.env')) {
   loadEnvFile('.env');
 }
 
-const API_URL = (process.env.OTPAAS_API_URL ?? 'http://127.0.0.1:8080').replace(/\/$/, '');
-const API_KEY = process.env.OTPAAS_API_KEY;
+const API_URL = (process.env.CAUTH_API_URL ?? 'http://127.0.0.1:8080').replace(/\/$/, '');
+const API_KEY = process.env.CAUTH_API_KEY;
 const PORT = Number(process.env.DEMO_PORT ?? 3000);
 const MAX_BODY_BYTES = 10_000;
 
 if (!API_KEY) {
   console.error(
     [
-      'OTPAAS_API_KEY is missing.',
+      'CAUTH_API_KEY is missing.',
       '',
       'Create a key and add it to .env (or set it in this terminal):',
       '  pnpm create-api-key -- --email admin@acme.test --label "demo app"',
-      '  $env:OTPAAS_API_KEY = "otpaas_live_..."',
+      '  $env:CAUTH_API_KEY = "cauth_live_..."',
       '',
       'Then run: pnpm demo',
     ].join('\n'),
@@ -186,6 +186,6 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`OTPaaS demo running at http://localhost:${PORT}`);
+  console.log(`Commander Auth demo running at http://localhost:${PORT}`);
   console.log(`Using API at ${API_URL}`);
 });

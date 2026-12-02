@@ -242,7 +242,7 @@ function build(overrides: Partial<DeliveryLimits> = {}) {
     provider,
     limits: limited,
     workerId: 'worker-test',
-    defaultBrandName: 'OTPaaS',
+    defaultBrandName: 'Commander Auth',
     getBranding: async (clientId) =>
       clientId === CLIENT_ID ? { name: 'Acme', brandColor: '#123456' } : null,
     recordUsage: async (event) => {

@@ -4,10 +4,10 @@ import { cp, mkdir, writeFile } from 'node:fs/promises';
 // unbundled; this copies the five static assets and writes the one value that
 // depends on the deployment.
 const out = 'dist';
-const base = (process.env.OTPAAS_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+const base = (process.env.CAUTH_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
 
 if (!base) {
-  console.warn('OTPAAS_API_BASE_URL is not set; the console will call its own origin.');
+  console.warn('CAUTH_API_BASE_URL is not set; the console will call its own origin.');
 }
 
 await mkdir(out, { recursive: true });
@@ -19,4 +19,4 @@ await Promise.all([
   cp('guide.css', `${out}/guide.css`),
   cp('guide.js', `${out}/guide.js`),
 ]);
-await writeFile(`${out}/config.js`, `window.OTPAAS_API_BASE = ${JSON.stringify(base)};\n`);
+await writeFile(`${out}/config.js`, `window.CAUTH_API_BASE = ${JSON.stringify(base)};\n`);

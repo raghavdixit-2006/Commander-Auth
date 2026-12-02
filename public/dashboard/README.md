@@ -13,8 +13,8 @@ branch it becomes the repository root.
 | Build command     | `node build.mjs`  |
 | Output directory  | `dist`            |
 
-Set the environment variable `OTPAAS_API_BASE_URL` to the backend origin, for
-example `https://otpaas-api.botkeep.app` (no trailing slash). The build writes
+Set the environment variable `CAUTH_API_BASE_URL` to the backend origin, for
+example `https://commander-auth-api.botkeep.app` (no trailing slash). The build writes
 that value into `config.js`; the committed default is empty, which means same
 origin and is used when the API serves `/dashboard`.
 

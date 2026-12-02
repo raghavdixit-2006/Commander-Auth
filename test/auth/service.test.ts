@@ -34,7 +34,7 @@ describe('AuthService', () => {
 
     const created = await service.createApiKey({ clientId: CLIENT_ID, scopes: ['client:read'] });
 
-    expect(created.key).toMatch(/^otpaas_live_/);
+    expect(created.key).toMatch(/^cauth_live_/);
     expect(created.scopes).toEqual(['client:read']);
 
     const client = await service.validate(created.key);
@@ -73,7 +73,7 @@ describe('AuthService', () => {
   it.each([
     ['malformed', 'not-an-api-key'],
     ['unknown', generateApiKey().key],
-    ['wrong secret', `otpaas_live_${generateApiKey().publicIdentifier}_${'a'.repeat(64)}`],
+    ['wrong secret', `cauth_live_${generateApiKey().publicIdentifier}_${'a'.repeat(64)}`],
   ])('rejects a %s key with a generic 401', async (_label, raw) => {
     const { service } = build();
 

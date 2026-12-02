@@ -86,11 +86,11 @@ Import the GitHub repository and set:
 Add the environment variable:
 
 ```
-OTPAAS_API_BASE_URL=https://<api-host>
+CAUTH_API_BASE_URL=https://<api-host>
 ```
 
 Use the real API origin, no trailing slash, for example
-`https://otpaas-api.botkeep.app`. `build.mjs` writes this value into
+`https://commander-auth-api.botkeep.app`. `build.mjs` writes this value into
 `dist/config.js`. If the variable is empty, the console calls its own origin,
 which is correct only when the API serves `/dashboard`.
 
@@ -102,7 +102,7 @@ allows any HTTPS host because the API domain is not known at build time. After
 the API domain is fixed, change that line to the exact origin:
 
 ```
-connect-src 'self' https://otpaas-api.botkeep.app
+connect-src 'self' https://commander-auth-api.botkeep.app
 ```
 
 Add the Vercel production origin to the backend's `CORS_ALLOWED_ORIGINS`:
@@ -178,14 +178,14 @@ OTP_ENCRYPTION_KEY=<64 hex characters>
 # Email: pick one provider.
 EMAIL_PROVIDER=resend
 EMAIL_FROM=no-reply@<your-verified-domain>
-EMAIL_FROM_NAME=OTPaaS
+EMAIL_FROM_NAME=Commander Auth
 RESEND_API_KEY=<resend key>
 
 # No domain yet? Brevo verifies a single sender instead:
 # EMAIL_PROVIDER=brevo
 # BREVO_API_KEY=xkeysib-...
 # EMAIL_FROM=<your-verified-sender>
-# EMAIL_FROM_NAME=OTPaaS
+# EMAIL_FROM_NAME=Commander Auth
 
 METRICS_ENABLED=false
 ```
@@ -276,7 +276,7 @@ server will not send the header for an unlisted origin.
 | --------------------------------- | ------------------------------------------------------------------------------------ |
 | CORS error in the browser         | Origin mismatch. Compare scheme, host, and port exactly. Restart after env changes.  |
 | Preflight returns 404             | CORS plugin not registered, or a proxy strips `Origin` / `Access-Control-Request-*`. |
-| Console calls the Vercel domain   | `OTPAAS_API_BASE_URL` was empty at build time. Set it and redeploy without cache.    |
+| Console calls the Vercel domain   | `CAUTH_API_BASE_URL` was empty at build time. Set it and redeploy without cache.    |
 | `401` after sign-in               | Key lacks a scope such as `usage:read` or `keys:manage`.                             |
 | API starts then exits             | Missing required env, or Postgres/Redis unreachable. Check the Botkeep console.      |
 | `500` / `503` on every route      | Migrations not applied, or a dependency is down. Run `node dist/migrate.js`.         |

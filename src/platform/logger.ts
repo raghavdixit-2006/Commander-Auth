@@ -25,7 +25,7 @@ export function createLogger(config: AppConfig): Logger {
 
   return pino({
     level: config.LOG_LEVEL,
-    base: { service: 'otpaas' },
+    base: { service: 'cauth' },
     timestamp: pino.stdTimeFunctions.isoTime,
     redact: { paths: REDACT_PATHS, censor: '[redacted]' },
     ...(pretty

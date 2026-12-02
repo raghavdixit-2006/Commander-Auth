@@ -1,6 +1,6 @@
 # Deployment
 
-This document covers running OTPaaS outside local development: configuration,
+This document covers running Commander Auth outside local development: configuration,
 processes, migrations, email-provider setup, health checks, and the on-call
 runbook.
 
@@ -38,20 +38,20 @@ stage contains production dependencies only, runs as the non-root `app` user,
 and ships `dist/` plus `drizzle/`. No secrets or `.env` file are baked in.
 
 ```bash
-docker build -t otpaas:local .
+docker build -t commander-auth:local .
 
 # Apply migrations first, using the same tag.
-docker run --rm --env-file .env otpaas:local node dist/migrate.js
+docker run --rm --env-file .env commander-auth:local node dist/migrate.js
 
 # API (the image's default CMD).
-docker run --env-file .env -p 8080:8080 otpaas:local
+docker run --env-file .env -p 8080:8080 commander-auth:local
 
 # Worker. Publish 9464 only on the monitoring network.
-docker run --env-file .env -p 9464:9464 otpaas:local node dist/worker.js
+docker run --env-file .env -p 9464:9464 commander-auth:local node dist/worker.js
 
 # One-shot maintenance jobs (run from cron / a scheduled task / a K8s Job).
-docker run --rm --env-file .env otpaas:local node dist/retention.js
-docker run --rm --env-file .env otpaas:local node dist/ops-check.js
+docker run --rm --env-file .env commander-auth:local node dist/retention.js
+docker run --rm --env-file .env commander-auth:local node dist/ops-check.js
 ```
 
 A Compose overlay for local staging/bundled runs:
@@ -59,11 +59,11 @@ A Compose overlay for local staging/bundled runs:
 ```yaml
 services:
   api:
-    image: otpaas:local
+    image: commander-auth:local
     env_file: .env
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgres://otpaas:otpaas@postgres:5432/otpaas
+      DATABASE_URL: postgres://cauth:cauth@postgres:5432/cauth
       REDIS_URL: redis://redis:6379
       MAILPIT_API_URL: http://mailpit:8025
     ports:
@@ -75,13 +75,13 @@ services:
         condition: service_healthy
 
   worker:
-    image: otpaas:local
+    image: commander-auth:local
     command: ["node", "dist/worker.js"]
     env_file: .env
     environment:
       # Same values as api.
       NODE_ENV: production
-      DATABASE_URL: postgres://otpaas:otpaas@postgres:5432/otpaas
+      DATABASE_URL: postgres://cauth:cauth@postgres:5432/cauth
       REDIS_URL: redis://redis:6379
       MAILPIT_API_URL: http://mailpit:8025
     ports:
@@ -186,8 +186,8 @@ Botkeep that inject the assigned HTTP port under that name.
 | Variable                   | Default                 | Notes                                     |
 | -------------------------- | ----------------------- | ----------------------------------------- |
 | `EMAIL_PROVIDER`           | `mailpit`               | `mailpit` locally, `resend` or `brevo` in production |
-| `EMAIL_FROM`               | `no-reply@otpaas.local` | Verified Resend domain, or a verified Brevo sender       |
-| `EMAIL_FROM_NAME`          | `OTPaaS`                | Sender name and fallback brand name                      |
+| `EMAIL_FROM`               | `no-reply@commander-auth.local` | Verified Resend domain, or a verified Brevo sender       |
+| `EMAIL_FROM_NAME`          | `Commander Auth`                | Sender name and fallback brand name                      |
 | `MAILPIT_API_URL`          | `http://127.0.0.1:8025` | Mailpit HTTP API base URL                                |
 | `RESEND_API_KEY`           | —                       | Required when `EMAIL_PROVIDER=resend`                    |
 | `BREVO_API_KEY`            | —                       | Required when `EMAIL_PROVIDER=brevo`                     |
@@ -299,7 +299,7 @@ requests. Set `DASHBOARD_ENABLED=false` to remove the routes.
 
 The console can also be hosted on Vercel while the API runs on Botkeep. In that
 split setup the API needs `CORS_ALLOWED_ORIGINS` set to the console origin, and
-the console gets `OTPAAS_API_BASE_URL` at build time. See
+the console gets `CAUTH_API_BASE_URL` at build time. See
 [Split deployment](split-deployment.md) for the branch model, host settings, and
 CORS verification.
 
@@ -329,7 +329,7 @@ With the container image, run the compiled migrator instead (no dev
 dependencies or `drizzle-kit` in the runtime stage):
 
 ```bash
-docker run --rm -e DATABASE_URL=postgres://... otpaas:local node dist/migrate.js
+docker run --rm -e DATABASE_URL=postgres://... commander-auth:local node dist/migrate.js
 ```
 
 Run migrations **before** rolling out a new API/worker version. The schema is
@@ -364,7 +364,7 @@ closed. Adjust the windows to match your data-retention policy.
 
 ## Worker liveness and ops check
 
-The worker writes `otpaas:worker:heartbeat` to Redis every
+The worker writes `cauth:worker:heartbeat` to Redis every
 `WORKER_HEARTBEAT_SECONDS` (default 10) with a TTL of three intervals. With
 several worker replicas the key is shared; any live worker keeps it fresh.
 
@@ -421,10 +421,10 @@ Without a token, keep both endpoints off the public internet.
 
 ```yaml
 scrape_configs:
-  - job_name: otpaas-api
+  - job_name: commander-auth-api
     static_configs:
       - targets: ["api:8080"]
-  - job_name: otpaas-worker
+  - job_name: commander-auth-worker
     static_configs:
       - targets: ["worker:9464"]
 ```
@@ -433,14 +433,14 @@ Minimum alerts:
 
 1. Readiness failing for more than one minute.
 2. Worker heartbeat older than 60 seconds:
-   `time() - otpaas_worker_heartbeat_timestamp_seconds > 60`.
+   `time() - cauth_worker_heartbeat_timestamp_seconds > 60`.
 3. Outbox backlog: pending rows older than five minutes (ops check), or a
-   rising `otpaas_email_deliveries_total{outcome="retry"}` rate.
+   rising `cauth_email_deliveries_total{outcome="retry"}` rate.
 4. `DEAD` outbox rows or a rising
-   `rate(otpaas_email_deliveries_total{outcome="dead"}[5m])`.
-5. Server errors: `rate(otpaas_http_errors_total{code="INTERNAL_ERROR"}[5m]) > 0`.
+   `rate(cauth_email_deliveries_total{outcome="dead"}[5m])`.
+5. Server errors: `rate(cauth_http_errors_total{code="INTERNAL_ERROR"}[5m]) > 0`.
 6. Latency above the SLO, for example
-   `histogram_quantile(0.95, sum by (le) (rate(otpaas_http_request_duration_seconds_bucket[5m]))) > 2`.
+   `histogram_quantile(0.95, sum by (le) (rate(cauth_http_request_duration_seconds_bucket[5m]))) > 2`.
 
 ## Operational runbook
 
@@ -507,7 +507,7 @@ windows and expect queued codes to be lost where noted.
 ### Migrating from the original scaffold
 
 An early scaffold hardcoded a database password. Rotate that credential in the
-provider console and remove it from any local notes or history. OTPaaS now uses
+provider console and remove it from any local notes or history. Commander Auth now uses
 only `DATABASE_URL`.
 
 The scaffold itself was never committed to this repository. A full history scan

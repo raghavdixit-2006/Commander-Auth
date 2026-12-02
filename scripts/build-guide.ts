@@ -271,14 +271,14 @@ export function renderPage(body: string): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <title>OTPaaS · User guide</title>
+    <title>Commander Auth · User guide</title>
     <link rel="stylesheet" href="guide.css" />
   </head>
   <body>
     <header class="doc-top">
       <a class="doc-brand" href="./">
         <span class="doc-mark" aria-hidden="true"></span>
-        <span class="doc-wordmark">OTPaaS</span>
+        <span class="doc-wordmark">Commander Auth</span>
       </a>
       <a class="doc-back" href="./">Back to console</a>
     </header>
@@ -286,7 +286,7 @@ export function renderPage(body: string): string {
 ${body}
     </main>
     <footer class="doc-foot">
-      <span>OTPaaS · Email OTP as a service</span>
+      <span>Commander Auth · Email OTP as a service</span>
       <a href="./">Console</a>
     </footer>
     <script src="guide.js" defer></script>

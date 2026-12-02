@@ -1,6 +1,6 @@
 import type { FastifyRequest } from 'fastify';
 
-export const SESSION_COOKIE_NAME = 'otpaas_session';
+export const SESSION_COOKIE_NAME = 'cauth_session';
 
 /** Reads the session cookie without pulling in a cookie plugin. */
 export function readSessionToken(request: FastifyRequest): string | null {

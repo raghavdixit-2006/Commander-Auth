@@ -1,5 +1,5 @@
 {
-  "name": "otpaas",
+  "name": "commander-auth",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -28,8 +28,8 @@
     "retention:prod": "node dist/retention.js",
     "ops:check": "tsx src/ops-check.ts",
     "ops:check:prod": "node dist/ops-check.js",
-    "docker:build": "docker build -t otpaas:local .",
-    "docker:build:staging": "docker build -t otpaas:staging .",
+    "docker:build": "docker build -t commander-auth:local .",
+    "docker:build:staging": "docker build -t commander-auth:staging .",
     "docs:guide": "tsx scripts/build-guide.ts",
     "seed": "tsx scripts/seed-client.ts",
     "create-client": "tsx scripts/create-client.ts",

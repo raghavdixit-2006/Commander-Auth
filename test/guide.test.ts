@@ -57,7 +57,7 @@ describe('console guide', () => {
   });
 
   it('ships a valid Postman collection for the OTP flow', async () => {
-    const raw = await read('docs/postman/otpaas.postman_collection.json');
+    const raw = await read('docs/postman/commander-auth.postman_collection.json');
     const collection = JSON.parse(raw) as {
       variable: Array<{ key: string }>;
       item: Array<{ name: string }>;

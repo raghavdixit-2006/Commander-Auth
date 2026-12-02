@@ -5,7 +5,7 @@
  */
 
 /** Redis key written by the delivery worker with a short TTL. */
-export const WORKER_HEARTBEAT_KEY = 'otpaas:worker:heartbeat';
+export const WORKER_HEARTBEAT_KEY = 'cauth:worker:heartbeat';
 
 export interface OutboxBacklog {
   pending: number;

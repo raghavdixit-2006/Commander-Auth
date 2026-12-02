@@ -14,20 +14,20 @@ export interface GeneratedApiKey extends ParsedApiKey {
 }
 
 /**
- * `otpaas_<env>_<16 hex public id>_<64 hex secret>`
+ * `cauth_<env>_<16 hex public id>_<64 hex secret>`
  *
  * Hex keeps the alphabet to `[0-9a-f]`, so the `_` separators are unambiguous
  * and parsing needs no custom base32 encoder. 256 bits of secret entropy means
  * a fast keyed hash is appropriate here — this is not a human password.
  */
-const API_KEY_PATTERN = /^otpaas_(live|test)_([0-9a-f]{16})_([0-9a-f]{64})$/;
+const API_KEY_PATTERN = /^cauth_(live|test)_([0-9a-f]{16})_([0-9a-f]{64})$/;
 
 export function generateApiKey(environment: ApiKeyEnvironment = 'live'): GeneratedApiKey {
   const publicIdentifier = randomBytes(8).toString('hex');
   const secret = randomBytes(32).toString('hex');
 
   return {
-    key: `otpaas_${environment}_${publicIdentifier}_${secret}`,
+    key: `cauth_${environment}_${publicIdentifier}_${secret}`,
     environment,
     publicIdentifier,
     secret,

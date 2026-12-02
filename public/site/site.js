@@ -6,7 +6,7 @@
  * same-origin, so a split deployment must link to the API origin for sign-in.
  */
 
-const API_BASE = (window.OTPAAS_API_BASE ?? '').trim().replace(/\/+$/, '');
+const API_BASE = (window.CAUTH_API_BASE ?? '').trim().replace(/\/+$/, '');
 
 async function api(path, options = {}) {
   const init = {

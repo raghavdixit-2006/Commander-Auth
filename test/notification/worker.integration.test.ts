@@ -108,7 +108,7 @@ describe('DeliveryWorker (integration)', () => {
       provider,
       limits,
       workerId: 'worker-integration',
-      defaultBrandName: 'OTPaaS',
+      defaultBrandName: 'Commander Auth',
       recordUsage: async (event) => {
         usage.push(event);
       },

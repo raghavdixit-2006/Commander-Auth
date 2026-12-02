@@ -1,7 +1,7 @@
-# OTPaaS user guide
+# Commander Auth user guide
 
-OTPaaS sends a six-digit code to a user's email and checks the code when the
-user types it back. Your application asks for the code. OTPaaS handles the
+Commander Auth sends a six-digit code to a user's email and checks the code when the
+user types it back. Your application asks for the code. Commander Auth handles the
 email, the expiry, and the attempt limit.
 
 Three rules matter from the start:
@@ -12,11 +12,11 @@ Three rules matter from the start:
 
 ## How it works
 
-1. Your server asks OTPaaS to send a code to an email address.
-2. OTPaaS creates the code, stores it hashed, and emails it.
+1. Your server asks Commander Auth to send a code to an email address.
+2. Commander Auth creates the code, stores it hashed, and emails it.
 3. Your user reads the code and types it into your app.
-4. Your server asks OTPaaS to check the code.
-5. OTPaaS answers `VERIFIED` or `INVALID_CODE`.
+4. Your server asks Commander Auth to check the code.
+5. Commander Auth answers `VERIFIED` or `INVALID_CODE`.
 
 Your API key stays on your server. The browser and the mobile app never see it.
 
@@ -57,7 +57,7 @@ to allow any origin.
 The key looks like this:
 
 ```
-otpaas_live_c7d176b13cd9f4e3_bf69b56afa5eaf30…
+cauth_live_c7d176b13cd9f4e3_bf69b56afa5eaf30…
 ```
 
 Copy it now. You cannot see it again.
@@ -68,8 +68,8 @@ Put the key in an environment variable. Never put it in browser code, a mobile
 app, or a public repository.
 
 ```
-OTPAAS_API_KEY=otpaas_live_...
-OTPAAS_API_URL=https://your-otpaas-host
+CAUTH_API_KEY=cauth_live_...
+CAUTH_API_URL=https://your-commander-auth-host
 ```
 
 For local development the URL is `http://127.0.0.1:8080`.
@@ -79,10 +79,10 @@ For local development the URL is `http://127.0.0.1:8080`.
 Call `POST /v1/otp/generate` from your server:
 
 ```powershell
-$env:OTPAAS_API_KEY = "otpaas_live_..."
+$env:CAUTH_API_KEY = "cauth_live_..."
 
 curl.exe -i -X POST "http://127.0.0.1:8080/v1/otp/generate" `
-  -H "Authorization: Bearer $env:OTPAAS_API_KEY" `
+  -H "Authorization: Bearer $env:CAUTH_API_KEY" `
   -H "Content-Type: application/json" `
   -H "Idempotency-Key: signup-42-attempt-1" `
   -d '{"email":"user@example.com"}'
@@ -117,7 +117,7 @@ When the user types the six digits, send them back:
 
 ```powershell
 curl.exe -i -X POST "http://127.0.0.1:8080/v1/otp/verify" `
-  -H "Authorization: Bearer $env:OTPAAS_API_KEY" `
+  -H "Authorization: Bearer $env:CAUTH_API_KEY" `
   -H "Content-Type: application/json" `
   -d '{"verificationId":"6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70","code":"123456"}'
 ```
@@ -152,7 +152,7 @@ If the email does not arrive, offer a resend button:
 
 ```powershell
 curl.exe -i -X POST "http://127.0.0.1:8080/v1/otp/resend" `
-  -H "Authorization: Bearer $env:OTPAAS_API_KEY" `
+  -H "Authorization: Bearer $env:CAUTH_API_KEY" `
   -H "Content-Type: application/json" `
   -d '{"verificationId":"6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70"}'
 ```
@@ -179,11 +179,11 @@ This is plain Node.js with the built-in `fetch`. It works on Node 18 and newer.
 
 ```js
 // otp.js — server-side only. Never import this in browser code.
-const BASE = process.env.OTPAAS_API_URL ?? 'http://127.0.0.1:8080';
-const KEY = process.env.OTPAAS_API_KEY;
+const BASE = process.env.CAUTH_API_URL ?? 'http://127.0.0.1:8080';
+const KEY = process.env.CAUTH_API_KEY;
 
 if (!KEY) {
-  throw new Error('OTPAAS_API_KEY is not set');
+  throw new Error('CAUTH_API_KEY is not set');
 }
 
 async function call(path, body, idempotencyKey) {
@@ -205,7 +205,7 @@ async function call(path, body, idempotencyKey) {
   const payload = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    const error = new Error(payload.detail ?? `OTPaaS responded ${response.status}`);
+    const error = new Error(payload.detail ?? `Commander Auth responded ${response.status}`);
     error.code = payload.code ?? 'UNKNOWN';
     error.status = response.status;
     error.retryAfter = response.headers.get('retry-after');
@@ -263,18 +263,18 @@ user cannot check another user's code.
 
 ## Copy this prompt to your AI agent
 
-Replace `YOUR-OTPAAS-HOST` before you send it. Then paste the whole block into
+Replace `YOUR-COMMANDER-AUTH-HOST` before you send it. Then paste the whole block into
 your coding agent, together with the repository you want it to change.
 
 ```prompt
-You are adding email OTP (one-time passcode) verification to my application. Use OTPaaS as the OTP provider.
+You are adding email OTP (one-time passcode) verification to my application. Use Commander Auth as the OTP provider.
 
-WHAT OTPAAS DOES
-My backend asks OTPaaS to send a 6-digit code to an email address. The user types the code into my app. My backend asks OTPaaS to check it. OTPaaS never returns the code in an API response.
+WHAT COMMANDER AUTH DOES
+My backend asks Commander Auth to send a 6-digit code to an email address. The user types the code into my app. My backend asks Commander Auth to check it. Commander Auth never returns the code in an API response.
 
 CONFIGURATION
-- Base URL: https://YOUR-OTPAAS-HOST (replace this placeholder)
-- API key: read it from the environment variable OTPAAS_API_KEY
+- Base URL: https://YOUR-COMMANDER-AUTH-HOST (replace this placeholder)
+- API key: read it from the environment variable CAUTH_API_KEY
 - Send every request as JSON with the header: Authorization: Bearer <key>
 - Keep the key on the server. Never put it in browser code, a mobile app, or a public repository.
 
@@ -295,7 +295,7 @@ ENDPOINTS (use exactly these; do not invent fields or statuses)
    Returns the current state.
 
 RULES
-- Call OTPaaS only from the server.
+- Call Commander Auth only from the server.
 - Never log the code or the API key.
 - A code expires after 5 minutes and allows 5 wrong tries.
 - Resend has a 30-second cooldown and a limit of 3 per verification.
@@ -439,7 +439,7 @@ Use one key per signup attempt, such as `signup-<userId>-<attemptId>`.
 ### Try it in Postman
 
 The repository includes an importable collection at
-`docs/postman/otpaas.postman_collection.json`.
+`docs/postman/commander-auth.postman_collection.json`.
 
 1. Import the file in Postman.
 2. Set `apiKey` and `email` in the collection variables.
@@ -454,7 +454,7 @@ Mailpit must be running at `http://localhost:8025`.
 ### Account and sign-in
 
 Sign in at `/login` or `/dashboard/`. The session is an httpOnly cookie named
-`otpaas_session`. JavaScript cannot read it, and it lasts 30 days by default.
+`cauth_session`. JavaScript cannot read it, and it lasts 30 days by default.
 
 If you have an API key, open **Use an API key instead** and paste it. Key
 sessions stay in `sessionStorage` for that tab.
@@ -597,7 +597,7 @@ Every error is an RFC 9457 problem document:
 
 ```json
 {
-  "type": "https://otpaas.dev/problems/invalid_code",
+  "type": "https://commander-auth.dev/problems/invalid_code",
   "title": "INVALID_CODE",
   "status": 401,
   "detail": "The code is incorrect. 4 attempts remaining.",
@@ -628,15 +628,15 @@ help.
 
 ## Safety rules
 
-1. **Never put an API key in a public web page or mobile app.** Call OTPaaS from
+1. **Never put an API key in a public web page or mobile app.** Call Commander Auth from
    your backend.
 2. **Use one key per environment.** A leaked staging key must not open
    production.
 3. **Set an expiry** on keys you create for a short job.
 4. **Revoke** a key the moment it leaks.
-5. **Do not log codes.** OTPaaS does not return them, and your app should not
+5. **Do not log codes.** Commander Auth does not return them, and your app should not
    store them.
-6. **Treat a session like a password.** The `otpaas_session` cookie signs a
+6. **Treat a session like a password.** The `cauth_session` cookie signs a
    person in to every organization they belong to.
 
 The console is the one exception to rule 1: a person pastes their own key into

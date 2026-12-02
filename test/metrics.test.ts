@@ -55,13 +55,13 @@ describe('metrics', () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toContain('text/plain');
     expect(response.body).toContain(
-      'otpaas_http_requests_total{method="GET",route="/ping",status="200"} 1',
+      'cauth_http_requests_total{method="GET",route="/ping",status="200"} 1',
     );
-    expect(response.body).toContain('otpaas_http_request_duration_seconds_bucket');
-    expect(response.body).toContain('otpaas_nodejs_eventloop_lag_seconds');
+    expect(response.body).toContain('cauth_http_request_duration_seconds_bucket');
+    expect(response.body).toContain('cauth_nodejs_eventloop_lag_seconds');
     // Worker-only series must not appear on the API, where they would read 0.
-    expect(response.body).not.toContain('otpaas_worker_heartbeat');
-    expect(response.body).not.toContain('otpaas_email_deliveries_total');
+    expect(response.body).not.toContain('cauth_worker_heartbeat');
+    expect(response.body).not.toContain('cauth_email_deliveries_total');
   });
 
   it('does not count scrapes of the metrics endpoint itself', async () => {
@@ -81,7 +81,7 @@ describe('metrics', () => {
     const response = await app.inject({ method: 'GET', url: METRICS_PATH });
 
     expect(response.body).toContain(
-      'otpaas_http_errors_total{route="/teapot",code="TEAPOT",status="418"} 1',
+      'cauth_http_errors_total{route="/teapot",code="TEAPOT",status="418"} 1',
     );
   });
 
@@ -106,7 +106,7 @@ describe('metrics', () => {
       headers: { authorization: 'Bearer scrape-secret' },
     });
     expect(correct.statusCode).toBe(200);
-    expect(correct.body).toContain('otpaas_http_requests_total');
+    expect(correct.body).toContain('cauth_http_requests_total');
   });
 
   it('serves the worker registry on a standalone port', async () => {
@@ -135,8 +135,8 @@ describe('metrics', () => {
 
       const body = await response.text();
 
-      expect(body).toContain('otpaas_email_deliveries_total{provider="mailpit",outcome="sent"} 1');
-      expect(body).toContain('otpaas_worker_heartbeat_timestamp_seconds');
+      expect(body).toContain('cauth_email_deliveries_total{provider="mailpit",outcome="sent"} 1');
+      expect(body).toContain('cauth_worker_heartbeat_timestamp_seconds');
     } finally {
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));

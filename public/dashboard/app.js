@@ -1,5 +1,5 @@
 /**
- * OTPaaS tenant console.
+ * Commander Auth tenant console.
  *
  * A dependency-free ES module. Everything is rendered from data returned by the
  * API, and every interpolated value goes through `esc`.
@@ -8,17 +8,17 @@
  *   - a signed-in browser session, an httpOnly cookie that scripts cannot read;
  *   - a pasted API key, kept in sessionStorage and sent as a bearer token.
  *
- * `window.OTPAAS_API_BASE` is written by config.js. It is empty when the API
+ * `window.CAUTH_API_BASE` is written by config.js. It is empty when the API
  * serves the console, and an absolute origin when the console is hosted
  * separately (for example on Vercel). Cookies only travel same-origin, so a
  * split deployment must send people to the API origin to sign in.
  */
 
-const KEY_STORAGE = 'otpaas.console.key';
+const KEY_STORAGE = 'cauth.console.key';
 const DAY_MS = 86_400_000;
 const PAGE_SIZE = 20;
 
-const API_BASE = (window.OTPAAS_API_BASE ?? '').trim().replace(/\/+$/, '');
+const API_BASE = (window.CAUTH_API_BASE ?? '').trim().replace(/\/+$/, '');
 
 const ROUTES = new Set(['overview', 'verifications', 'deliveries', 'projects', 'keys', 'branding']);
 
@@ -600,7 +600,7 @@ function navigate() {
   const meta = PAGE_META[state.route];
   pageEyebrowEl.textContent = meta.eyebrow;
   pageTitleEl.textContent = meta.title;
-  document.title = `OTPaaS · ${meta.document}`;
+  document.title = `Commander Auth · ${meta.document}`;
 
   renderRoute();
 }
@@ -1975,7 +1975,7 @@ async function renderBranding(token) {
             <p class="preview-code" id="previewCode">123456</p>
           </div>
           <p class="preview-note">Enter this code to continue. It expires in 10 minutes. If you did not request it, you can ignore this email.</p>
-          <p class="preview-footer">Sent by <span id="previewCompany">${esc(profile.companyName)}</span> · Powered by OTPaaS</p>
+          <p class="preview-footer">Sent by <span id="previewCompany">${esc(profile.companyName)}</span> · Powered by Commander Auth</p>
         </div>
       </div>
     </div>`;

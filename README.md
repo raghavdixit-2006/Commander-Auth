@@ -1,4 +1,4 @@
-# OTPaaS
+# Commander Auth
 
 Multi-tenant email OTP-as-a-Service. Third-party companies integrate over REST to
 send and verify one-time codes for their own users.
@@ -79,7 +79,7 @@ pnpm worker     # delivery worker in a second terminal
 | API metrics    | http://localhost:8080/metrics        |
 | Worker metrics | http://localhost:9464/metrics        |
 | Mailpit UI     | http://localhost:8025                |
-| PostgreSQL     | localhost:5433 (`otpaas` / `otpaas`) |
+| PostgreSQL     | localhost:5433 (`cauth` / `cauth`) |
 | Redis          | localhost:6379                       |
 
 Copy `.env.example` to `.env` and adjust as needed. `.env` is gitignored.
@@ -92,12 +92,12 @@ the API key, so the key never reaches the browser.
 
 ```powershell
 pnpm create-api-key -- --email admin@acme.test --label "demo app"
-# Add the printed key to .env as OTPAAS_API_KEY=...
+# Add the printed key to .env as CAUTH_API_KEY=...
 pnpm demo
 ```
 
 Open http://localhost:3000. The API and worker must already be running.
-`OTPAAS_API_URL` defaults to `http://127.0.0.1:8080` and `DEMO_PORT` to `3000`.
+`CAUTH_API_URL` defaults to `http://127.0.0.1:8080` and `DEMO_PORT` to `3000`.
 See [demo/README.md](demo/README.md) for details.
 
 ## Tenant dashboard
@@ -144,8 +144,8 @@ pnpm db:migrate:prod  # apply migrations from the compiled build (dist/migrate.j
 pnpm db:studio        # open Drizzle Studio
 pnpm retention        # delete rows past the retention windows (one-shot job)
 pnpm ops:check        # heartbeat + outbox/delivery backlog snapshot; exit 1 if unhealthy
-pnpm docker:build     # build the container image (otpaas:local)
-pnpm docker:build:staging # build the container image (otpaas:staging)
+pnpm docker:build     # build the container image (commander-auth:local)
+pnpm docker:build:staging # build the container image (commander-auth:staging)
 pnpm seed             # create the demo tenant (idempotent)
 pnpm create-api-key   # issue an API key for a client (prints it once)
 pnpm peek-outbox      # decrypt and print pending OTP deliveries (local only)
@@ -162,13 +162,13 @@ The `Dockerfile` produces one production image that runs the API, the worker,
 the migrator, and the two one-shot maintenance jobs:
 
 ```powershell
-docker build -t otpaas:local .
+docker build -t commander-auth:local .
 
-docker run --rm --env-file .env otpaas:local node dist/migrate.js  # migrations
-docker run --env-file .env -p 8080:8080 otpaas:local               # API (default CMD)
-docker run --env-file .env -p 9464:9464 otpaas:local node dist/worker.js  # worker + metrics
-docker run --rm --env-file .env otpaas:local node dist/retention.js  # retention job
-docker run --rm --env-file .env otpaas:local node dist/ops-check.js  # liveness/backlog check
+docker run --rm --env-file .env commander-auth:local node dist/migrate.js  # migrations
+docker run --env-file .env -p 8080:8080 commander-auth:local               # API (default CMD)
+docker run --env-file .env -p 9464:9464 commander-auth:local node dist/worker.js  # worker + metrics
+docker run --rm --env-file .env commander-auth:local node dist/retention.js  # retention job
+docker run --rm --env-file .env commander-auth:local node dist/ops-check.js  # liveness/backlog check
 ```
 
 The runtime stage is Node 24 Alpine with production dependencies only, runs as
@@ -201,12 +201,12 @@ Core series:
 
 | Metric                                      | Meaning                                          |
 | ------------------------------------------- | ------------------------------------------------ |
-| `otpaas_http_requests_total`                | Requests by method, route template, and status   |
-| `otpaas_http_request_duration_seconds`      | Request latency histogram                        |
-| `otpaas_http_errors_total`                  | Error responses by stable `code` and status      |
-| `otpaas_email_deliveries_total`             | Provider attempts: `sent`, `retry`, or `dead`    |
-| `otpaas_worker_heartbeat_timestamp_seconds` | Last successful worker heartbeat, as a Unix time |
-| `otpaas_process_*`, `otpaas_nodejs_*`       | CPU, memory, GC, event loop, and runtime metrics |
+| `cauth_http_requests_total`                | Requests by method, route template, and status   |
+| `cauth_http_request_duration_seconds`      | Request latency histogram                        |
+| `cauth_http_errors_total`                  | Error responses by stable `code` and status      |
+| `cauth_email_deliveries_total`             | Provider attempts: `sent`, `retry`, or `dead`    |
+| `cauth_worker_heartbeat_timestamp_seconds` | Last successful worker heartbeat, as a Unix time |
+| `cauth_process_*`, `cauth_nodejs_*`       | CPU, memory, GC, event loop, and runtime metrics |
 
 Labels use route templates such as `/v1/otp/verifications/:id`, never raw URLs,
 so cardinality stays bounded and ids or email addresses never appear.
@@ -215,10 +215,10 @@ Example scrape configuration:
 
 ```yaml
 scrape_configs:
-  - job_name: otpaas-api
+  - job_name: commander-auth-api
     static_configs:
       - targets: ["api:8080"]
-  - job_name: otpaas-worker
+  - job_name: commander-auth-worker
     static_configs:
       - targets: ["worker:9464"]
     # Only when METRICS_TOKEN is set:
@@ -230,10 +230,10 @@ scrape_configs:
 Useful queries:
 
 ```promql
-sum by (route, status) (rate(otpaas_http_requests_total[5m]))
-histogram_quantile(0.95, sum by (le, route) (rate(otpaas_http_request_duration_seconds_bucket[5m])))
-rate(otpaas_email_deliveries_total{outcome="dead"}[5m])
-time() - otpaas_worker_heartbeat_timestamp_seconds
+sum by (route, status) (rate(cauth_http_requests_total[5m]))
+histogram_quantile(0.95, sum by (le, route) (rate(cauth_http_request_duration_seconds_bucket[5m])))
+rate(cauth_email_deliveries_total{outcome="dead"}[5m])
+time() - cauth_worker_heartbeat_timestamp_seconds
 ```
 
 ## API documentation
@@ -267,7 +267,7 @@ pnpm create-api-key -- --email admin@acme.test --label "local dev" --scopes clie
 
 Pass the key as `Authorization: Bearer <key>` (or `X-API-Key: <key>`).
 
-Key format: `otpaas_<live|test>_<16 hex public id>_<64 hex secret>`. Only an
+Key format: `cauth_<live|test>_<16 hex public id>_<64 hex secret>`. Only an
 HMAC-SHA256 of the secret, keyed by `API_KEY_PEPPER`, is stored. The full key is
 printed once at creation and cannot be recovered.
 

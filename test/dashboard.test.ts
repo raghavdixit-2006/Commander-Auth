@@ -9,13 +9,13 @@ let root: string;
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'otpaas-dashboard-'));
+  root = await mkdtemp(join(tmpdir(), 'cauth-dashboard-'));
 
   await Promise.all([
     writeFile(join(root, 'index.html'), '<!doctype html><title>Console</title>'),
     writeFile(join(root, 'app.css'), 'body { color: #111; }'),
     writeFile(join(root, 'app.js'), 'console.log("console");'),
-    writeFile(join(root, 'config.js'), 'window.OTPAAS_API_BASE = "";'),
+    writeFile(join(root, 'config.js'), 'window.CAUTH_API_BASE = "";'),
     writeFile(join(root, 'guide.html'), '<!doctype html><title>Guide</title>'),
     writeFile(join(root, 'guide.css'), 'body { color: #222; }'),
     writeFile(join(root, 'guide.js'), 'console.log("guide");'),
@@ -37,7 +37,7 @@ describe('loadDashboardAssets', () => {
       html: '<!doctype html><title>Console</title>',
       css: 'body { color: #111; }',
       js: 'console.log("console");',
-      config: 'window.OTPAAS_API_BASE = "";',
+      config: 'window.CAUTH_API_BASE = "";',
       guideHtml: '<!doctype html><title>Guide</title>',
       guideCss: 'body { color: #222; }',
       guideJs: 'console.log("guide");',
@@ -45,7 +45,7 @@ describe('loadDashboardAssets', () => {
   });
 
   it('rejects a root without the assets', async () => {
-    const empty = await mkdtemp(join(tmpdir(), 'otpaas-dashboard-empty-'));
+    const empty = await mkdtemp(join(tmpdir(), 'cauth-dashboard-empty-'));
 
     try {
       await expect(loadDashboardAssets(empty)).rejects.toThrow();
@@ -88,7 +88,7 @@ describe('dashboard routes', () => {
     expect(js.body).toBe('console.log("console");');
     expect(config.statusCode).toBe(200);
     expect(config.headers['content-type']).toBe('text/javascript; charset=utf-8');
-    expect(config.body).toBe('window.OTPAAS_API_BASE = "";');
+    expect(config.body).toBe('window.CAUTH_API_BASE = "";');
   });
 
   it('serves the guide at both spellings with the same strict headers', async () => {

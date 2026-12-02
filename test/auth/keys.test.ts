@@ -13,7 +13,7 @@ describe('api keys', () => {
   it('generates a parseable key with the documented format', () => {
     const generated = generateApiKey('live');
 
-    expect(generated.key).toMatch(/^otpaas_live_[0-9a-f]{16}_[0-9a-f]{64}$/);
+    expect(generated.key).toMatch(/^cauth_live_[0-9a-f]{16}_[0-9a-f]{64}$/);
     expect(parseApiKey(generated.key)).toEqual({
       environment: 'live',
       publicIdentifier: generated.publicIdentifier,
@@ -22,7 +22,7 @@ describe('api keys', () => {
   });
 
   it('supports the test environment', () => {
-    expect(generateApiKey('test').key).toMatch(/^otpaas_test_/);
+    expect(generateApiKey('test').key).toMatch(/^cauth_test_/);
   });
 
   it('generates a different key each time', () => {
@@ -31,11 +31,11 @@ describe('api keys', () => {
 
   it.each([
     ['empty', ''],
-    ['wrong prefix', `otpaasish_live_0123456789abcdef_${'a'.repeat(64)}`],
-    ['unknown environment', `otpaas_staging_0123456789abcdef_${'a'.repeat(64)}`],
-    ['short public id', `otpaas_live_abc_${'a'.repeat(64)}`],
-    ['short secret', 'otpaas_live_0123456789abcdef_abc'],
-    ['non-hex secret', `otpaas_live_0123456789abcdef_${'z'.repeat(64)}`],
+    ['wrong prefix', `cauthish_live_0123456789abcdef_${'a'.repeat(64)}`],
+    ['unknown environment', `cauth_staging_0123456789abcdef_${'a'.repeat(64)}`],
+    ['short public id', `cauth_live_abc_${'a'.repeat(64)}`],
+    ['short secret', 'cauth_live_0123456789abcdef_abc'],
+    ['non-hex secret', `cauth_live_0123456789abcdef_${'z'.repeat(64)}`],
     ['trailing junk', `${generateApiKey().key}x`],
   ])('rejects a %s key', (_label, raw) => {
     expect(parseApiKey(raw)).toBeNull();

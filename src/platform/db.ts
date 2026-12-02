@@ -9,7 +9,7 @@ export function createDatabase(config: AppConfig, logger: Logger) {
     max: config.DATABASE_POOL_MAX,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: config.DATABASE_CONNECT_TIMEOUT_MS,
-    application_name: 'otpaas',
+    application_name: 'cauth',
   });
 
   // An unhandled 'error' event on an idle client would crash the process.

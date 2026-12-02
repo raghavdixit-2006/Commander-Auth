@@ -57,7 +57,7 @@ function toProblem(
   errors?: ProblemFieldError[],
 ): ProblemDetails {
   const problem: ProblemDetails = {
-    type: `https://otpaas.dev/problems/${code.toLowerCase()}`,
+    type: `https://commander-auth.dev/problems/${code.toLowerCase()}`,
     title,
     status,
     detail,

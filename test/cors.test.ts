@@ -41,8 +41,8 @@ describe('isOriginAllowed', () => {
   });
 
   it('matches one wildcard label and any subdomain depth', () => {
-    expect(isOriginAllowed('https://otpaas.vercel.app', allowed)).toBe(true);
-    expect(isOriginAllowed('https://otpaas-git-main-team.vercel.app', allowed)).toBe(true);
+    expect(isOriginAllowed('https://commander-auth.vercel.app', allowed)).toBe(true);
+    expect(isOriginAllowed('https://commander-auth-git-main-team.vercel.app', allowed)).toBe(true);
     expect(isOriginAllowed('https://a.b.vercel.app', allowed)).toBe(true);
   });
 
@@ -53,7 +53,7 @@ describe('isOriginAllowed', () => {
   });
 
   it('does not match a different scheme', () => {
-    expect(isOriginAllowed('http://otpaas.vercel.app', allowed)).toBe(false);
+    expect(isOriginAllowed('http://commander-auth.vercel.app', allowed)).toBe(false);
   });
 });
 
@@ -76,14 +76,16 @@ describe('registerCors', () => {
       method: 'OPTIONS',
       url: '/v1/ping',
       headers: {
-        origin: 'https://otpaas.vercel.app',
+        origin: 'https://commander-auth.vercel.app',
         'access-control-request-method': 'POST',
         'access-control-request-headers': 'authorization,content-type',
       },
     });
 
     expect(response.statusCode).toBe(204);
-    expect(response.headers['access-control-allow-origin']).toBe('https://otpaas.vercel.app');
+    expect(response.headers['access-control-allow-origin']).toBe(
+      'https://commander-auth.vercel.app',
+    );
     expect(response.headers['access-control-allow-methods']).toContain('POST');
     expect(response.headers['access-control-allow-headers']).toContain('authorization');
     expect(response.headers['access-control-max-age']).toBe('600');

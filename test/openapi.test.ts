@@ -39,7 +39,7 @@ describe('OpenAPI', () => {
     };
 
     expect(spec.openapi).toBe('3.1.0');
-    expect(spec.info).toMatchObject({ title: 'OTPaaS API', version: 'test' });
+    expect(spec.info).toMatchObject({ title: 'Commander Auth API', version: 'test' });
     expect(Object.keys(spec.paths)).toEqual(
       expect.arrayContaining(['/health/live', '/health/ready']),
     );

@@ -38,8 +38,8 @@ describe('MailpitEmailProvider', () => {
     const { calls, fetchImpl } = capture({ ID: 'mailpit-1' });
     const provider = new MailpitEmailProvider({
       apiUrl: 'http://127.0.0.1:8025/',
-      fromEmail: 'no-reply@otpaas.local',
-      fromName: 'OTPaaS',
+      fromEmail: 'no-reply@commander-auth.local',
+      fromName: 'Commander Auth',
       fetchImpl,
     });
 
@@ -51,7 +51,7 @@ describe('MailpitEmailProvider', () => {
 
     const body = JSON.parse(String(calls[0]?.init?.body)) as Record<string, unknown>;
     expect(body).toMatchObject({
-      From: { Email: 'no-reply@otpaas.local', Name: 'OTPaaS' },
+      From: { Email: 'no-reply@commander-auth.local', Name: 'Commander Auth' },
       To: [{ Email: 'user@example.test' }],
       Subject: 'Your code',
       HTML: '<p>123456</p>',
@@ -63,8 +63,8 @@ describe('MailpitEmailProvider', () => {
     const { fetchImpl } = capture({ error: 'nope' }, 422);
     const provider = new MailpitEmailProvider({
       apiUrl: 'http://127.0.0.1:8025',
-      fromEmail: 'no-reply@otpaas.local',
-      fromName: 'OTPaaS',
+      fromEmail: 'no-reply@commander-auth.local',
+      fromName: 'Commander Auth',
       fetchImpl,
     });
 
@@ -78,7 +78,7 @@ describe('ResendEmailProvider', () => {
     const provider = new ResendEmailProvider({
       apiKey: 're_secret',
       fromEmail: 'no-reply@example.com',
-      fromName: 'OTPaaS',
+      fromName: 'Commander Auth',
       fetchImpl,
     });
 
@@ -92,7 +92,7 @@ describe('ResendEmailProvider', () => {
 
     const body = JSON.parse(String(calls[0]?.init?.body)) as Record<string, unknown>;
     expect(body).toMatchObject({
-      from: 'OTPaaS <no-reply@example.com>',
+      from: 'Commander Auth <no-reply@example.com>',
       to: ['user@example.test'],
       subject: 'Your code',
     });
@@ -103,7 +103,7 @@ describe('ResendEmailProvider', () => {
     const provider = new ResendEmailProvider({
       apiKey: 're_secret',
       fromEmail: 'no-reply@example.com',
-      fromName: 'OTPaaS',
+      fromName: 'Commander Auth',
       fetchImpl,
     });
 
@@ -117,7 +117,7 @@ describe('BrevoEmailProvider', () => {
     const provider = new BrevoEmailProvider({
       apiKey: 'xkeysib_secret',
       fromEmail: 'no-reply@example.com',
-      fromName: 'OTPaaS',
+      fromName: 'Commander Auth',
       fetchImpl,
     });
 
@@ -131,7 +131,7 @@ describe('BrevoEmailProvider', () => {
 
     const body = JSON.parse(String(calls[0]?.init?.body)) as Record<string, unknown>;
     expect(body).toMatchObject({
-      sender: { email: 'no-reply@example.com', name: 'OTPaaS' },
+      sender: { email: 'no-reply@example.com', name: 'Commander Auth' },
       to: [{ email: 'user@example.test' }],
       subject: 'Your code',
       htmlContent: '<p>123456</p>',
@@ -144,7 +144,7 @@ describe('BrevoEmailProvider', () => {
     const provider = new BrevoEmailProvider({
       apiKey: 'xkeysib_bad',
       fromEmail: 'no-reply@example.com',
-      fromName: 'OTPaaS',
+      fromName: 'Commander Auth',
       fetchImpl,
     });
 
@@ -155,7 +155,7 @@ describe('BrevoEmailProvider', () => {
 describe('createEmailProvider', () => {
   const base = {
     fromEmail: 'no-reply@example.com',
-    fromName: 'OTPaaS',
+    fromName: 'Commander Auth',
     mailpitApiUrl: 'http://127.0.0.1:8025',
   };
 

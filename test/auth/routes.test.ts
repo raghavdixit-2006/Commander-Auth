@@ -65,7 +65,7 @@ function createApi(calls: Calls): AuthApi {
     },
     async createApiKey(input): Promise<CreatedApiKey> {
       calls.create = input;
-      return { ...summary, key: 'otpaas_live_0123456789abcdef_secret' };
+      return { ...summary, key: 'cauth_live_0123456789abcdef_secret' };
     },
     async revokeApiKey(id, clientId) {
       calls.revoke = { id, clientId };
@@ -150,7 +150,7 @@ describe('POST /v1/api-keys', () => {
     });
 
     expect(response.statusCode).toBe(201);
-    expect(response.json()).toMatchObject({ id: KEY_ID, key: expect.stringContaining('otpaas_') });
+    expect(response.json()).toMatchObject({ id: KEY_ID, key: expect.stringContaining('cauth_') });
     expect(calls.create).toMatchObject({
       clientId: 'client-1',
       scopes: ['keys:manage', 'otp:read'],

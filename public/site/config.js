@@ -5,4 +5,4 @@
  * are hosted on a different origin, set the absolute API URL here. Sign-in
  * still has to happen on the API origin because the session is a cookie.
  */
-window.OTPAAS_API_BASE = '';
+window.CAUTH_API_BASE = '';

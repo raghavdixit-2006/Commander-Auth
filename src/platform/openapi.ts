@@ -89,7 +89,7 @@ async function registerOpenApiPlugins<L extends FastifyBaseLogger>(
     openapi: {
       openapi: '3.1.0',
       info: {
-        title: 'OTPaaS API',
+        title: 'Commander Auth API',
         version: options.version,
         description: [
           'Multi-tenant email OTP-as-a-Service.',
@@ -115,7 +115,7 @@ async function registerOpenApiPlugins<L extends FastifyBaseLogger>(
           sessionCookie: {
             type: 'apiKey',
             in: 'cookie',
-            name: 'otpaas_session',
+            name: 'cauth_session',
             description: 'httpOnly session cookie set by the console sign-in routes.',
           },
         },

@@ -1,6 +1,6 @@
 # Architecture
 
-OTPaaS is a multi-tenant email OTP-as-a-Service backend. Tenants (clients)
+Commander Auth is a multi-tenant email OTP-as-a-Service backend. Tenants (clients)
 integrate over REST, authenticate with API keys, and never see the OTP codes
 their users receive.
 
@@ -127,7 +127,7 @@ which bounds the impact.
 
 ## Security model
 
-- API keys: `otpaas_<live|test>_<public id>_<secret>`; only
+- API keys: `cauth_<live|test>_<public id>_<secret>`; only
   HMAC-SHA256(pepper, secret) is stored.
 - Authentication failures are indistinguishable (`401 UNAUTHORIZED`) to avoid
   key enumeration. Suspended tenants get `403 CLIENT_SUSPENDED`.

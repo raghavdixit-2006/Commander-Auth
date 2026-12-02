@@ -1,4 +1,4 @@
-# Integrate OTPaaS
+# Integrate Commander Auth
 
 This page shows exact, copy-paste code for adding email OTP to a service. Pick
 your framework:
@@ -22,15 +22,15 @@ You need:
 
 | Thing | Where to get it |
 | ----- | --------------- |
-| API host | Your OTPaaS URL, for example `https://otpaas-api.botkeep.app` |
+| API host | Your Commander Auth URL, for example `https://commander-auth-api.botkeep.app` |
 | API key | Console → **API keys** → **Create key**. Use `otp:write` and `otp:read` |
 | Node 18+ or Python 3.10+ | The recipes use the built-in HTTP client |
 
 Set two environment variables on the server:
 
 ```
-OTPAAS_API_URL=https://your-otpaas-host
-OTPAAS_API_KEY=otpaas_live_...
+CAUTH_API_URL=https://your-commander-auth-host
+CAUTH_API_KEY=cauth_live_...
 ```
 
 The console guide at `/dashboard/guide` covers account, project, and key
@@ -90,16 +90,16 @@ Save this as `otp-client.js`. It is server-only.
 
 ```js
 // otp-client.js — server-side only.
-const BASE = process.env.OTPAAS_API_URL ?? 'http://127.0.0.1:8080';
-const KEY = process.env.OTPAAS_API_KEY;
+const BASE = process.env.CAUTH_API_URL ?? 'http://127.0.0.1:8080';
+const KEY = process.env.CAUTH_API_KEY;
 
 if (!KEY) {
-  throw new Error('OTPAAS_API_KEY is not set');
+  throw new Error('CAUTH_API_KEY is not set');
 }
 
 export class OtpError extends Error {
   constructor(payload, status, retryAfter) {
-    super(payload.detail ?? `OTPaaS responded ${status}`);
+    super(payload.detail ?? `Commander Auth responded ${status}`);
     this.code = payload.code ?? 'UNKNOWN';
     this.status = status;
     this.retryAfter = retryAfter;
@@ -238,7 +238,7 @@ function handleOtpError(error, response) {
     return response.status(410).json({ error: error.code, message: 'That code is no longer valid.' });
   }
 
-  console.error('OTPaaS error', error.code, error.status);
+  console.error('Commander Auth error', error.code, error.status);
   return response.status(502).json({ error: 'OTP_UNAVAILABLE', message: 'Could not reach the code service.' });
 }
 ```
@@ -265,11 +265,11 @@ Save this as `lib/otp.ts`. It uses only `fetch`, so no dependency is needed.
 
 ```ts
 // lib/otp.ts — server-only. Never import this from a client component.
-const BASE = process.env.OTPAAS_API_URL ?? 'http://127.0.0.1:8080';
-const KEY = process.env.OTPAAS_API_KEY;
+const BASE = process.env.CAUTH_API_URL ?? 'http://127.0.0.1:8080';
+const KEY = process.env.CAUTH_API_KEY;
 
 if (!KEY) {
-  throw new Error('OTPAAS_API_KEY is not set');
+  throw new Error('CAUTH_API_KEY is not set');
 }
 
 export interface Verification {
@@ -290,7 +290,7 @@ export class OtpError extends Error {
   retryAfter: string | null;
 
   constructor(payload: { detail?: string; code?: string }, status: number, retryAfter: string | null) {
-    super(payload.detail ?? `OTPaaS responded ${status}`);
+    super(payload.detail ?? `Commander Auth responded ${status}`);
     this.code = payload.code ?? 'UNKNOWN';
     this.status = status;
     this.retryAfter = retryAfter;
@@ -389,7 +389,7 @@ function otpErrorResponse(error: unknown) {
     }
   }
 
-  console.error('OTPaaS request failed', error);
+  console.error('Commander Auth request failed', error);
   return NextResponse.json(
     { error: 'OTP_UNAVAILABLE', message: 'Could not reach the code service.' },
     { status: 502 },
@@ -543,7 +543,7 @@ export function EmailCodeForm() {
 
 ### 5. Next.js gotchas
 
-- Add `OTPAAS_API_URL` and `OTPAAS_API_KEY` to `.env.local` for development and
+- Add `CAUTH_API_URL` and `CAUTH_API_KEY` to `.env.local` for development and
   to your host's environment settings for production.
 - Do not prefix them with `NEXT_PUBLIC_`. That would ship them to the browser.
 - Route handlers are server code. A `'use client'` file must never import
@@ -576,11 +576,11 @@ from typing import Any
 
 import httpx
 
-BASE = os.environ.get("OTPAAS_API_URL", "http://127.0.0.1:8080")
-KEY = os.environ.get("OTPAAS_API_KEY")
+BASE = os.environ.get("CAUTH_API_URL", "http://127.0.0.1:8080")
+KEY = os.environ.get("CAUTH_API_KEY")
 
 if not KEY:
-    raise RuntimeError("OTPAAS_API_KEY is not set")
+    raise RuntimeError("CAUTH_API_KEY is not set")
 
 
 class OtpError(Exception):
@@ -607,7 +607,7 @@ async def _call(path: str, body: dict[str, Any]) -> dict[str, Any]:
     if response.status_code >= 400:
         raise OtpError(
             code=payload.get("code", "UNKNOWN"),
-            message=payload.get("detail", f"OTPaaS responded {response.status_code}"),
+            message=payload.get("detail", f"Commander Auth responded {response.status_code}"),
             status=response.status_code,
             retry_after=response.headers.get("retry-after"),
         )
@@ -777,14 +777,14 @@ after 3 resends and ask the user to start over.
 
 | Bad | Why |
 | --- | --- |
-| `NEXT_PUBLIC_OTPAAS_API_KEY` | The key is in the JavaScript bundle |
+| `NEXT_PUBLIC_CAUTH_API_KEY` | The key is in the JavaScript bundle |
 | Key in a mobile app | Anyone can extract it from the package |
 | `verificationId` in a hidden field | Another user can submit it |
 | Code written to logs | Logs are copied, shipped, and kept |
 
 ### Testing without real email
 
-Locally, OTPaaS uses Mailpit. Open `http://localhost:8025`, find the newest
+Locally, Commander Auth uses Mailpit. Open `http://localhost:8025`, find the newest
 message, and read the six digits. No email leaves your machine.
 
 In production, check the console's **Deliveries** page. `SENT` means the email

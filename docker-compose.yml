@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: otpaas
-      POSTGRES_PASSWORD: otpaas
-      POSTGRES_DB: otpaas
+      POSTGRES_USER: cauth
+      POSTGRES_PASSWORD: cauth
+      POSTGRES_DB: cauth
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U otpaas -d otpaas"]
+      test: ["CMD-SHELL", "pg_isready -U cauth -d cauth"]
       interval: 5s
       timeout: 3s
       retries: 10

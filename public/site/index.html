@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <title>OTPaaS — email one-time codes as an API</title>
+    <title>Commander Auth — email one-time codes as an API</title>
     <meta
       name="description"
       content="Send and verify email OTP codes with one API call. Multi-tenant, scoped keys, and your own Postgres and Redis."
@@ -18,7 +18,7 @@
       <div class="container site-nav">
         <a class="wordmark" href="/">
           <span class="wordmark-mark" aria-hidden="true">OTP</span>
-          OTPaaS
+          Commander Auth
         </a>
         <nav aria-label="Main">
           <a href="#how">How it works</a>
@@ -40,7 +40,7 @@
             <p class="eyebrow">Email OTP as a service</p>
             <h1>One API call. A six-digit code in the inbox.</h1>
             <p class="hero-lede">
-              OTPaaS sends and verifies email one-time codes for your product. You keep the keys,
+              Commander Auth sends and verifies email one-time codes for your product. You keep the keys,
               the branding, and the data. It runs on your own Postgres and Redis.
             </p>
             <div class="hero-actions">
@@ -61,7 +61,7 @@
             </div>
             <pre><code><span class="c-dim"># send a code</span>
 curl -X POST https://api.example.com/v1/otp/generate \
-  -H <span class="c-str">"Authorization: Bearer $OTPAAS_KEY"</span> \
+  -H <span class="c-str">"Authorization: Bearer $CAUTH_KEY"</span> \
   -H <span class="c-str">"Content-Type: application/json"</span> \
   -d <span class="c-str">'{"email":"ada@example.com"}'</span>
 
@@ -69,7 +69,7 @@ curl -X POST https://api.example.com/v1/otp/generate \
 
 <span class="c-dim"># verify it</span>
 curl -X POST https://api.example.com/v1/otp/verify \
-  -H <span class="c-str">"Authorization: Bearer $OTPAAS_KEY"</span> \
+  -H <span class="c-str">"Authorization: Bearer $CAUTH_KEY"</span> \
   -H <span class="c-str">"Content-Type: application/json"</span> \
   -d <span class="c-str">'{"verificationId":"9f2c…","code":"418902"}'</span>
 
@@ -100,7 +100,7 @@ curl -X POST https://api.example.com/v1/otp/verify \
               <span class="step-number">01</span>
               <h3>Generate</h3>
               <p>
-                Send an email address. OTPaaS creates a six-digit code, hashes it, and queues the
+                Send an email address. Commander Auth creates a six-digit code, hashes it, and queues the
                 message. The response carries the verification id and nothing secret.
               </p>
               <code>POST /v1/otp/generate</code>
@@ -184,7 +184,7 @@ curl -X POST https://api.example.com/v1/otp/verify \
 
     <footer class="site-footer">
       <div class="container">
-        <span>OTPaaS — self-hosted email OTP.</span>
+        <span>Commander Auth — self-hosted email OTP.</span>
         <span>
           <a href="/docs">API docs</a> · <a href="/dashboard/guide">User guide</a> ·
           <a href="/login">Sign in</a>
