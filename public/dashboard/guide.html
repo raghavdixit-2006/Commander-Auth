@@ -17,93 +17,39 @@
     </header>
     <main class="doc">
 <h1>OTPaaS user guide</h1>
-<p>This guide takes you from an empty screen to a working email OTP flow. It has two parts:</p>
-<ul><li><strong>Part A — the console.</strong> Create an account, switch organizations, make projects and keys, then watch usage, verifications, deliveries, and branding.</li><li><strong>Part B — the API.</strong> Send and check codes from your own application.</li></ul>
-<p>You do not need both. If you only use the console, stop after Part A.</p>
-<h2>What OTPaaS does</h2>
-<p>Your application asks OTPaaS to send a six-digit code to a user's email address. OTPaaS creates the code, emails it, and checks the code when the user types it back.</p>
+<p>OTPaaS sends a six-digit code to a user's email and checks the code when the user types it back. Your application asks for the code. OTPaaS handles the email, the expiry, and the attempt limit.</p>
 <p>Three rules matter from the start:</p>
-<ol><li><strong>The API never returns the code.</strong> It only goes to the email address.</li><li><strong>A code expires.</strong> The default lifetime is 5 minutes.</li><li><strong>A code can be guessed a limited number of times.</strong> The default is 5 tries.</li></ol>
-<h2>Words used in this guide</h2>
-<div class="table-wrap"><table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td>Account / user</td><td>A person who signs in with an email and password.</td></tr><tr><td>Organization</td><td>Your company's workspace. Every project, key, and record belongs to one.</td></tr><tr><td>Project</td><td>A group of keys for one app or environment, with its own allowed browser origins.</td></tr><tr><td>Tenant / client</td><td>The internal name for an organization. The API uses it in a few places.</td></tr><tr><td>Role</td><td>What a person may do in an organization: <code>OWNER</code>, <code>ADMIN</code>, or <code>MEMBER</code>.</td></tr><tr><td>API key</td><td>The secret your code sends to prove which organization it is.</td></tr><tr><td>Verification</td><td>One &quot;send this code and check it&quot; job. It has an id and a status.</td></tr><tr><td>Delivery</td><td>One attempt to email a code. A verification can have more than one after resends.</td></tr><tr><td>Scope</td><td>A permission carried by an API key, such as <code>otp:write</code>.</td></tr><tr><td>Console</td><td>The web dashboard served at <code>/dashboard/</code>.</td></tr></tbody></table></div>
-<h2>Quick start</h2>
-<ol><li>Create an account at <code>/signup</code>. You become the owner of your first organization and get a starter project called <strong>Default</strong>.</li><li>Open the console and sign in with that email and password.</li><li>Create a project for the app you are building, or use <strong>Default</strong>.</li><li>Create an API key inside that project and copy it.</li><li>Call <code>POST /v1/otp/generate</code> with a user's email (Step B1).</li><li>Read the six-digit code from that inbox.</li><li>Call <code>POST /v1/otp/verify</code> with the verification id and the code (Step B2).</li></ol>
-<hr>
-<h2>Part A — the console</h2>
-<h3>Step A1. Create an account</h3>
+<ol><li><strong>The code never comes back in an API response.</strong> It only goes to the inbox.</li><li><strong>A code expires.</strong> The default lifetime is 5 minutes.</li><li><strong>A code allows 5 wrong tries.</strong> After that it is used up.</li></ol>
+<h2>How it works</h2>
+<ol><li>Your server asks OTPaaS to send a code to an email address.</li><li>OTPaaS creates the code, stores it hashed, and emails it.</li><li>Your user reads the code and types it into your app.</li><li>Your server asks OTPaaS to check the code.</li><li>OTPaaS answers <code>VERIFIED</code> or <code>INVALID_CODE</code>.</li></ol>
+<p>Your API key stays on your server. The browser and the mobile app never see it.</p>
+<h2>Add OTP to your app in 7 steps</h2>
+<h3>Step 1. Create your account</h3>
 <p>Open <code>/signup</code> on the API host, for example <code>http://127.0.0.1:8080/signup</code>.</p>
-<ol><li>Enter your name, organization name, work email, and a password of at least 10 characters.</li><li>Click <strong>Create account</strong>.</li></ol>
-<p>The server creates four things in one step:</p>
-<ul><li>a user with your email and a scrypt password hash;</li><li>an organization owned by you;</li><li>a <strong>Default</strong> project, so the console is usable immediately;</li><li>a 30-day session cookie.</li></ul>
-<p>The email must be unique among users. The organization's contact email is also unique; when you create a second organization with the same address, the server adds a plus tag such as <code>you+1a2b3c@company.com</code>.</p>
+<p>Enter your name, organization name, email, and a password of at least 10 characters. Click <strong>Create account</strong>.</p>
+<p>The server creates your user, your organization, a starter project called <strong>Default</strong>, and a 30-day session.</p>
 <p>Public sign-up can be turned off with <code>CONSOLE_SIGNUP_ENABLED=false</code>.</p>
-<h4>Existing tenants</h4>
-<p>An organization created with <code>pnpm create-client</code> has no console login. Give it one:</p>
-<pre><code class="language-powershell">pnpm create-user -- --email you@company.com --password &quot;at least 10 characters&quot; --client admin@acme.test --role OWNER</code></pre>
-<div class="table-wrap"><table><thead><tr><th>Option</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>--email</code></td><td>Sign-in email. Required.</td><td>—</td></tr><tr><td><code>--password</code></td><td>At least 10 characters. Required.</td><td>—</td></tr><tr><td><code>--name</code></td><td>Display name.</td><td>part before the @</td></tr><tr><td><code>--client</code></td><td>Organization contact email or id.</td><td>matches <code>--email</code></td></tr><tr><td><code>--role</code></td><td><code>OWNER</code>, <code>ADMIN</code>, or <code>MEMBER</code>.</td><td><code>OWNER</code></td></tr><tr><td><code>--no-project</code></td><td>Skip creating a starter project.</td><td>off</td></tr></tbody></table></div>
-<h3>Step A2. Sign in</h3>
-<ol><li>Open <code>/login</code>, or <code>/dashboard/</code>.</li><li>Enter your email and password.</li><li>Click <strong>Sign in</strong>.</li></ol>
-<p>The session is an httpOnly cookie named <code>otpaas_session</code>. JavaScript cannot read it, and it lasts 30 days by default (<code>SESSION_TTL_DAYS</code>). The cookie belongs to the API host, so a console hosted on another domain must send people there to sign in.</p>
-<p>If you still have an API key from an older deployment, open <strong>Use an API key instead</strong> and paste it. Key sessions stay in <code>sessionStorage</code> for that tab and never become a cookie.</p>
-<p>Sign out from the sidebar. That deletes the session on the server and clears the cookie.</p>
-<h3>Step A3. Organizations and projects</h3>
-<p>The sidebar shows the active organization. A person can belong to several:</p>
-<ul><li><strong>Switch</strong> with the dropdown under the organization name.</li><li><strong>Create</strong> another organization with the <strong>+</strong> button. You become its owner, and the console switches to it.</li><li>The first organization uses your email as its contact address. Later ones use a plus-tagged address, because contact emails must be unique.</li></ul>
-<p>A <strong>project</strong> groups API keys for one app or environment. Every organization starts with <strong>Default</strong>.</p>
-<p>Open <strong>Projects</strong> to see the list. Each row shows:</p>
-<ul><li>the project name;</li><li>the browser origins allowed to use its keys;</li><li>when it was created.</li></ul>
-<p>Click <strong>New project</strong>, give it a name, and list allowed origins one per line, such as <code>https://app.example.com</code>. Leave the list empty to allow any origin.</p>
-<p>Roles decide who can change projects:</p>
-<div class="table-wrap"><table><thead><tr><th>Role</th><th>Can do</th></tr></thead><tbody><tr><td><code>OWNER</code></td><td>Everything, including deleting projects and managing the team later.</td></tr><tr><td><code>ADMIN</code></td><td>Everything an owner can do with projects and keys.</td></tr><tr><td><code>MEMBER</code></td><td>Send and read codes, read usage. Cannot create projects or keys.</td></tr></tbody></table></div>
-<h3>Step A4. Overview</h3>
-<p>The Overview shows the health of your flow for the last 7, 30, or 90 days.</p>
-<ul><li><strong>OTP generated</strong> — how many codes your application requested.</li><li><strong>Verified</strong> — how many users typed the right code.</li><li><strong>Verification rate</strong> — verified divided by generated, as a percentage.</li><li><strong>Email failures</strong> — deliveries that ended in <code>DEAD</code>.</li><li><strong>Verification volume</strong> — a daily chart of generated versus verified.</li><li><strong>Recent verifications</strong> and <strong>recent deliveries</strong> — the newest five of each.</li></ul>
-<p>If email failures are above zero, a notice links you to the Deliveries page.</p>
-<h3>Step A5. Verifications</h3>
-<p>This page lists every verification, newest first.</p>
-<ol><li>Use the filter to show <strong>All</strong>, <strong>Pending</strong>, <strong>Verified</strong>, <strong>Expired</strong>, or <strong>Invalidated</strong>.</li><li>Read the columns: recipient, status, attempts used, resend count, created time, and expiry time.</li><li>Click <strong>Load more</strong> to fetch the next page.</li></ol>
-<p>A verification moves through these states:</p>
-<div class="table-wrap"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><code>PENDING</code></td><td>Waiting for the user to type the code.</td></tr><tr><td><code>VERIFIED</code></td><td>The right code was entered. The code is now used up.</td></tr><tr><td><code>EXPIRED</code></td><td>The time limit passed before the user typed the code.</td></tr><tr><td><code>INVALIDATED</code></td><td>Too many wrong attempts, or the code was replaced and then abandoned.</td></tr></tbody></table></div>
-<h3>Step A6. Deliveries</h3>
-<p>This page lists every email attempt.</p>
-<div class="table-wrap"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><code>PENDING</code></td><td>Queued, not sent yet.</td></tr><tr><td><code>SENDING</code></td><td>A worker has taken it.</td></tr><tr><td><code>SENT</code></td><td>The email provider accepted it.</td></tr><tr><td><code>DEAD</code></td><td>Every retry failed. <code>lastError</code> holds the reason.</td></tr><tr><td><code>SUPERSEDED</code></td><td>A newer code replaced this email before it went out.</td></tr></tbody></table></div>
-<p>Use this page when a user says &quot;I never got the email&quot;. Check <code>lastError</code> first.</p>
-<h3>Step A7. API keys</h3>
-<ol><li>Click <strong>Create key</strong>.</li><li>Fill in a <strong>label</strong> such as &quot;Production server&quot; or &quot;Staging worker&quot;.</li><li>Choose the <strong>project</strong> that will use the key. <strong>Default</strong> is preselected, and <strong>No project (organization-wide)</strong> keeps the old tenant-wide behaviour.</li><li>Choose <strong>Live</strong> or <strong>Test</strong>.</li><li>Tick the <strong>scopes</strong> the key needs. All are ticked by default.</li><li>Choose an <strong>expiry</strong>: never, 30 days, 90 days, or 1 year.</li><li>Click <strong>Create key</strong> and copy the secret immediately.</li></ol>
+<h3>Step 2. Create a project</h3>
+<p>Open <strong>Projects</strong> in the console. Every organization starts with <strong>Default</strong>, which is fine for a first test.</p>
+<p>Create a new project when you want separate keys for separate apps or environments. For each project you can list the browser origins allowed to use its keys, one per line, such as <code>https://app.example.com</code>. Leave the list empty to allow any origin.</p>
+<h3>Step 3. Create an API key</h3>
+<ol><li>Open <strong>API keys</strong> and click <strong>Create key</strong>.</li><li>Give it a label such as <code>Production server</code>.</li><li>Pick the project that will use it.</li><li>Choose <strong>Live</strong> or <strong>Test</strong>.</li><li>Tick the scopes it needs. <code>otp:write</code> and <code>otp:read</code> cover the OTP flow.</li><li>Choose an expiry, or never.</li><li>Click <strong>Create key</strong> and copy the secret.</li></ol>
 <p>The key looks like this:</p>
 <pre><code>otpaas_live_c7d176b13cd9f4e3_bf69b56afa5eaf30…</code></pre>
-<p>Copy it somewhere safe. You cannot see it again.</p>
-<p>Rules to know:</p>
-<ul><li>A session can only grant scopes its role has. <code>OWNER</code> and <code>ADMIN</code> can grant everything; <code>MEMBER</code> cannot manage keys at all.</li><li><strong>Revoke</strong> stops a key immediately. Revoked keys stay in the list so you can see what happened.</li><li>Create one key per server or environment, so you can revoke one without breaking the others.</li><li>Deleting a project does not revoke its keys. They keep working until you revoke them.</li></ul>
-<h4>Server-side tenant management</h4>
-<p>An operator can still create tenants and keys from a shell:</p>
-<pre><code class="language-powershell">pnpm create-client -- --email you@company.com --company &quot;Your Company&quot;
-pnpm create-api-key -- --email you@company.com --label &quot;production server&quot;</code></pre>
-<p><code>create-api-key</code> options:</p>
-<div class="table-wrap"><table><thead><tr><th>Option</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>--email</code></td><td>The organization that owns the key. Required.</td><td>—</td></tr><tr><td><code>--label</code></td><td>A name you will recognise later.</td><td>none</td></tr><tr><td><code>--scopes</code></td><td>Comma-separated permissions.</td><td>all scopes</td></tr><tr><td><code>--environment</code></td><td><code>live</code> or <code>test</code>.</td><td><code>live</code></td></tr><tr><td><code>--expires</code></td><td>ISO date after which the key stops working.</td><td>never</td></tr></tbody></table></div>
-<h3>Step A8. Branding</h3>
-<p>This page changes how your OTP email looks.</p>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Rule</th></tr></thead><tbody><tr><td>Sender name</td><td>1–100 characters. Empty falls back to your company name.</td></tr><tr><td>Logo URL</td><td>Must start with <code>https://</code>. A square image at least 64×64 works best.</td></tr><tr><td>Brand colour</td><td>Six-digit hex, for example <code>#2563EB</code>.</td></tr></tbody></table></div>
-<p>The preview on the right updates as you type. Click <strong>Save changes</strong> to apply it. The next email your tenant sends uses the new branding.</p>
-<hr>
-<h2>Part B — the API</h2>
-<p>The base URL is your API host, for example <code>https://api.example.com</code> or <code>http://127.0.0.1:8080</code> locally.</p>
-<p>Every request needs one of these headers:</p>
-<pre><code>Authorization: Bearer &lt;your key&gt;</code></pre>
-<p>or</p>
-<pre><code>X-API-Key: &lt;your key&gt;</code></pre>
-<p>Interactive documentation is served at <code>/docs</code>. The raw OpenAPI document is at <code>/docs/json</code>.</p>
-<h3>Using Postman</h3>
-<p>The repository includes an importable collection at <code>docs/postman/otpaas.postman_collection.json</code>.</p>
-<ol><li>In Postman, choose <strong>Import</strong> and pick that file.</li><li>Open the collection variables and set <code>apiKey</code> to your key and <code>email</code> to the address that should receive the code.</li><li>Run <strong>1. Generate OTP</strong>.</li><li>Run <strong>2. Get latest code (Mailpit)</strong>. It reads the newest email for that address and saves the six digits in the <code>code</code> variable.</li><li>Run <strong>3. Verify OTP</strong>.</li></ol>
-<p>The collection adds <code>Authorization: Bearer {{apiKey}}</code> to every API request. Mailpit must be running at <code>http://localhost:8025</code>. Requests 4 and 5 resend a code and read the current status.</p>
-<h3>Step B1. Send a code</h3>
+<p>Copy it now. You cannot see it again.</p>
+<h3>Step 4. Store the key on your server</h3>
+<p>Put the key in an environment variable. Never put it in browser code, a mobile app, or a public repository.</p>
+<pre><code>OTPAAS_API_KEY=otpaas_live_...
+OTPAAS_API_URL=https://your-otpaas-host</code></pre>
+<p>For local development the URL is <code>http://127.0.0.1:8080</code>.</p>
+<h3>Step 5. Send a code</h3>
+<p>Call <code>POST /v1/otp/generate</code> from your server:</p>
 <pre><code class="language-powershell">$env:OTPAAS_API_KEY = &quot;otpaas_live_...&quot;
 
 curl.exe -i -X POST &quot;http://127.0.0.1:8080/v1/otp/generate&quot; `
   -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot; `
   -H &quot;Content-Type: application/json&quot; `
-  -H &quot;Idempotency-Key: signup-2026-11-28-001&quot; `
+  -H &quot;Idempotency-Key: signup-42-attempt-1&quot; `
   -d '{&quot;email&quot;:&quot;user@example.com&quot;}'</code></pre>
 <p>A successful call returns <code>201 Created</code> with a <code>location</code> header and a body like this:</p>
 <pre><code class="language-json">{
@@ -116,11 +62,9 @@ curl.exe -i -X POST &quot;http://127.0.0.1:8080/v1/otp/generate&quot; `
   &quot;verifiedAt&quot;: null,
   &quot;createdAt&quot;: &quot;2026-11-28T16:25:00.000Z&quot;
 }</code></pre>
-<p>What happened behind the scenes:</p>
-<ol><li>OTPaaS made a random six-digit code.</li><li>It stored the code hashed, and the email content encrypted.</li><li>It queued a delivery for the worker.</li><li>The worker sent the email.</li></ol>
-<p>The response does <strong>not</strong> contain the code. Save the <code>id</code>; you need it in the next step.</p>
-<p>The body also accepts an optional <code>metadata</code> object of string values. It is carried through to the delivery payload.</p>
-<h3>Step B2. Check the code</h3>
+<p>The response does <strong>not</strong> contain the code. Save the <code>id</code>. You need it in the next step. Store it in the user's server-side session, next to the email address.</p>
+<p>The body also accepts an optional <code>metadata</code> object of string values. It is carried through to the delivery payload, so you can attach your own user id.</p>
+<h3>Step 6. Check the code</h3>
 <p>When the user types the six digits, send them back:</p>
 <pre><code class="language-powershell">curl.exe -i -X POST &quot;http://127.0.0.1:8080/v1/otp/verify&quot; `
   -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot; `
@@ -138,29 +82,171 @@ curl.exe -i -X POST &quot;http://127.0.0.1:8080/v1/otp/generate&quot; `
   &quot;createdAt&quot;: &quot;2026-11-28T16:25:00.000Z&quot;,
   &quot;attemptsRemaining&quot;: 4
 }</code></pre>
-<p>The code is consumed on success. Sending the same verify request again returns <code>200</code> with <code>attemptsRemaining: 0</code>; it is not an error.</p>
+<p>Only then mark the user's email as verified in your own database.</p>
 <p>A wrong code returns <code>401</code> with code <code>INVALID_CODE</code> and a message such as <code>The code is incorrect. 3 attempts remaining.</code></p>
-<h3>Step B3. Resend a code</h3>
-<p>If the user did not get the email:</p>
+<p>The code is used up on success. Sending the same verify request again returns <code>200</code> with <code>attemptsRemaining: 0</code>. That is not an error.</p>
+<h3>Step 7. Handle resend and errors</h3>
+<p>If the email does not arrive, offer a resend button:</p>
 <pre><code class="language-powershell">curl.exe -i -X POST &quot;http://127.0.0.1:8080/v1/otp/resend&quot; `
   -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot; `
   -H &quot;Content-Type: application/json&quot; `
   -d '{&quot;verificationId&quot;:&quot;6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70&quot;}'</code></pre>
-<p>A resend:</p>
-<ul><li>creates a new code inside the same verification,</li><li>resets the attempt counter,</li><li>restarts the expiry clock,</li><li>marks the previous pending email <code>SUPERSEDED</code>.</li></ul>
-<p>Only the newest code works.</p>
-<p>There is a cooldown (30 seconds by default) and a resend limit (3 by default). Breaking either returns <code>429 RATE_LIMITED</code> with a <code>retry-after</code> header. Resending an expired verification returns <code>410 VERIFICATION_EXPIRED</code>; resending one that is verified or invalidated returns <code>409 VERIFICATION_NOT_ACTIVE</code>.</p>
-<h3>Step B4. Look up a verification</h3>
-<pre><code class="language-powershell">curl.exe &quot;http://127.0.0.1:8080/v1/otp/verifications/6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70&quot; `
-  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot;</code></pre>
-<p>To list them:</p>
-<pre><code class="language-powershell">curl.exe &quot;http://127.0.0.1:8080/v1/otp/verifications?limit=20&amp;status=PENDING&quot; `
-  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot;</code></pre>
+<p>A resend creates a new code inside the same verification, resets the attempt counter, and restarts the 5-minute clock. The previous email is marked <code>SUPERSEDED</code>. Only the newest code works.</p>
+<p>There is a 30-second cooldown and a limit of 3 resends. Both can be changed by the operator.</p>
+<p>Plan for these four outcomes:</p>
+<div class="table-wrap"><table><thead><tr><th>Outcome</th><th>What your app should say</th></tr></thead><tbody><tr><td><code>INVALID_CODE</code></td><td>&quot;That code is wrong. You have N tries left.&quot;</td></tr><tr><td><code>VERIFICATION_EXPIRED</code></td><td>&quot;That code expired. Send a new one.&quot;</td></tr><tr><td><code>RATE_LIMITED</code></td><td>&quot;Too many requests. Try again in N seconds.&quot;</td></tr><tr><td><code>VERIFICATION_NOT_ACTIVE</code></td><td>&quot;That code was already used. Start again.&quot;</td></tr></tbody></table></div>
+<h2>A server module you can copy</h2>
+<p>This is plain Node.js with the built-in <code>fetch</code>. It works on Node 18 and newer.</p>
+<pre><code class="language-js">// otp.js — server-side only. Never import this in browser code.
+const BASE = process.env.OTPAAS_API_URL ?? 'http://127.0.0.1:8080';
+const KEY = process.env.OTPAAS_API_KEY;
+
+if (!KEY) {
+  throw new Error('OTPAAS_API_KEY is not set');
+}
+
+async function call(path, body, idempotencyKey) {
+  const headers = {
+    authorization: `Bearer ${KEY}`,
+    'content-type': 'application/json',
+  };
+
+  if (idempotencyKey) {
+    headers['idempotency-key'] = idempotencyKey;
+  }
+
+  const response = await fetch(`${BASE}${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  const payload = await response.json().catch(() =&gt; ({}));
+
+  if (!response.ok) {
+    const error = new Error(payload.detail ?? `OTPaaS responded ${response.status}`);
+    error.code = payload.code ?? 'UNKNOWN';
+    error.status = response.status;
+    error.retryAfter = response.headers.get('retry-after');
+    throw error;
+  }
+
+  return payload;
+}
+
+export function sendOtp(email, metadata) {
+  return call('/v1/otp/generate', metadata ? { email, metadata } : { email });
+}
+
+export function verifyOtp(verificationId, code) {
+  return call('/v1/otp/verify', { verificationId, code });
+}
+
+export function resendOtp(verificationId) {
+  return call('/v1/otp/resend', { verificationId });
+}
+
+export function getVerification(verificationId) {
+  return call(`/v1/otp/verifications/${verificationId}`);
+}</code></pre>
+<p>A route in Express can look like this:</p>
+<pre><code class="language-js">import { resendOtp, sendOtp, verifyOtp } from './otp.js';
+
+app.post('/api/auth/send-code', async (request, response) =&gt; {
+  const verification = await sendOtp(request.body.email);
+  request.session.otpId = verification.id;
+  response.status(201).json({ ok: true, expiresAt: verification.expiresAt });
+});
+
+app.post('/api/auth/verify-code', async (request, response) =&gt; {
+  try {
+    await verifyOtp(request.session.otpId, request.body.code);
+    request.session.otpId = undefined;
+    request.session.emailVerified = true;
+    response.json({ ok: true });
+  } catch (error) {
+    // 401 INVALID_CODE is a user mistake, not an auth failure. Send 400.
+    const status = error.code === 'INVALID_CODE' ? 400 : 500;
+    response.status(status).json({ error: error.code, message: error.message });
+  }
+});</code></pre>
+<p><code>request.session</code> stands for whatever session store your app already uses. The important part is that <code>verificationId</code> is tied to the signed-in user, so one user cannot check another user's code.</p>
+<h2>Copy this prompt to your AI agent</h2>
+<p>Replace <code>YOUR-OTPAAS-HOST</code> before you send it. Then paste the whole block into your coding agent, together with the repository you want it to change.</p>
+<div class="code-block"><div class="code-head"><span class="code-label">Prompt for your AI agent</span><button class="code-copy" type="button" data-copy>Copy</button></div><pre><code class="language-prompt">You are adding email OTP (one-time passcode) verification to my application. Use OTPaaS as the OTP provider.
+
+WHAT OTPAAS DOES
+My backend asks OTPaaS to send a 6-digit code to an email address. The user types the code into my app. My backend asks OTPaaS to check it. OTPaaS never returns the code in an API response.
+
+CONFIGURATION
+- Base URL: https://YOUR-OTPAAS-HOST (replace this placeholder)
+- API key: read it from the environment variable OTPAAS_API_KEY
+- Send every request as JSON with the header: Authorization: Bearer &lt;key&gt;
+- Keep the key on the server. Never put it in browser code, a mobile app, or a public repository.
+
+ENDPOINTS (use exactly these; do not invent fields or statuses)
+1. POST /v1/otp/generate
+   Body: {&quot;email&quot;:&quot;user@example.com&quot;,&quot;metadata&quot;:{&quot;userId&quot;:&quot;abc&quot;}}
+   metadata is optional and its values must be strings.
+   201 response: {&quot;id&quot;:&quot;&lt;uuid&gt;&quot;,&quot;status&quot;:&quot;PENDING&quot;,&quot;attempts&quot;:0,&quot;maxAttempts&quot;:5,&quot;resendCount&quot;:0,&quot;expiresAt&quot;:&quot;&lt;iso&gt;&quot;,&quot;verifiedAt&quot;:null,&quot;createdAt&quot;:&quot;&lt;iso&gt;&quot;}
+   Store id as verificationId in the user's server-side session.
+2. POST /v1/otp/verify
+   Body: {&quot;verificationId&quot;:&quot;&lt;uuid&gt;&quot;,&quot;code&quot;:&quot;123456&quot;}
+   200 response: {&quot;id&quot;:&quot;&lt;uuid&gt;&quot;,&quot;status&quot;:&quot;VERIFIED&quot;,&quot;attempts&quot;:1,&quot;maxAttempts&quot;:5,&quot;resendCount&quot;:0,&quot;expiresAt&quot;:&quot;&lt;iso&gt;&quot;,&quot;verifiedAt&quot;:&quot;&lt;iso&gt;&quot;,&quot;createdAt&quot;:&quot;&lt;iso&gt;&quot;,&quot;attemptsRemaining&quot;:4}
+   401 with code INVALID_CODE means the code was wrong. detail says how many tries remain.
+3. POST /v1/otp/resend
+   Body: {&quot;verificationId&quot;:&quot;&lt;uuid&gt;&quot;}
+   Returns the same shape as generate.
+4. GET /v1/otp/verifications/&lt;id&gt;
+   Returns the current state.
+
+RULES
+- Call OTPaaS only from the server.
+- Never log the code or the API key.
+- A code expires after 5 minutes and allows 5 wrong tries.
+- Resend has a 30-second cooldown and a limit of 3 per verification.
+- Send an Idempotency-Key header on generate and resend. Use a unique value such as signup-&lt;userId&gt;-&lt;attemptId&gt;.
+- Errors are problem+json. Branch on the code field, not on detail text.
+- 429 RATE_LIMITED includes a retry-after header in seconds.
+- 410 VERIFICATION_EXPIRED means the user must start again.
+- 409 VERIFICATION_NOT_ACTIVE means the code is already used or invalid.
+
+WHAT TO BUILD
+1. A server route that accepts an email, calls generate, stores verificationId in the session, and returns a short success response.
+2. A server route that accepts the code, calls verify, and on success marks that email as verified in my app.
+3. A resend action with a 30-second countdown and a limit of 3.
+4. Clear messages for a wrong code, an expired code, too many tries, and rate limits.
+5. Tests for the success path, a wrong code, and an expired code.
+
+Follow my project's existing framework, folder layout, validation, and error style. Do not add dependencies unless the project already uses an HTTP client. Do not invent endpoints, fields, or status values.</code></pre></div>
+<h2>The API</h2>
+<h3>Base URL and headers</h3>
+<p>The base URL is your API host, for example <code>https://api.example.com</code> or <code>http://127.0.0.1:8080</code> locally.</p>
+<p>Send one of these headers on every request:</p>
+<pre><code>Authorization: Bearer &lt;your key&gt;</code></pre>
+<p>or</p>
+<pre><code>X-API-Key: &lt;your key&gt;</code></pre>
+<p>Interactive documentation is at <code>/docs</code>. The raw OpenAPI document is at <code>/docs/json</code>.</p>
+<h3>Send a code</h3>
+<p><code>POST /v1/otp/generate</code></p>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>email</code></td><td>string</td><td>yes</td><td>Recipient address</td></tr><tr><td><code>metadata</code></td><td>object</td><td>no</td><td>String values carried through</td></tr></tbody></table></div>
+<p>Returns <code>201</code> with the verification. The <code>location</code> header points at the new verification.</p>
+<h3>Check a code</h3>
+<p><code>POST /v1/otp/verify</code></p>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody><tr><td><code>verificationId</code></td><td>uuid</td><td>yes</td><td>From <code>generate</code></td></tr><tr><td><code>code</code></td><td>string</td><td>yes</td><td>Exactly 6 digits</td></tr></tbody></table></div>
+<p>Returns <code>200</code> with <code>status: &quot;VERIFIED&quot;</code> and <code>attemptsRemaining</code>.</p>
+<h3>Resend a code</h3>
+<p><code>POST /v1/otp/resend</code></p>
+<p>Body: <code>{&quot;verificationId&quot;:&quot;...&quot;}</code>.</p>
+<p>Returns the same shape as <code>generate</code>. The previous email becomes <code>SUPERSEDED</code>.</p>
+<h3>Read one verification</h3>
+<pre><code>GET /v1/otp/verifications/:id</code></pre>
+<h3>List verifications</h3>
+<pre><code>GET /v1/otp/verifications?limit=20&amp;status=PENDING</code></pre>
 <div class="table-wrap"><table><thead><tr><th>Query</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>limit</code></td><td>Page size, 1–100.</td><td>20</td></tr><tr><td><code>cursor</code></td><td>Opaque value from the previous page.</td><td>none</td></tr><tr><td><code>status</code></td><td><code>PENDING</code>, <code>VERIFIED</code>, <code>EXPIRED</code>, or <code>INVALIDATED</code>.</td><td>all</td></tr></tbody></table></div>
-<p>The response is <code>{ &quot;items&quot;: [...], &quot;nextCursor&quot;: &quot;...&quot; }</code>. When <code>nextCursor</code> is <code>null</code>, you are on the last page. List items also include <code>email</code>; the single verification response does not.</p>
-<h3>Step B5. Read usage</h3>
-<pre><code class="language-powershell">curl.exe &quot;http://127.0.0.1:8080/v1/usage/summary?from=2026-11-01T00:00:00Z&amp;to=2026-11-28T00:00:00Z&quot; `
-  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot;</code></pre>
+<p>The response is <code>{ &quot;items&quot;: [...], &quot;nextCursor&quot;: &quot;...&quot; }</code>. When <code>nextCursor</code> is <code>null</code>, you are on the last page.</p>
+<h3>Read usage</h3>
+<pre><code>GET /v1/usage/summary?from=2026-11-01T00:00:00Z&amp;to=2026-11-28T00:00:00Z</code></pre>
 <pre><code class="language-json">{
   &quot;clientId&quot;: &quot;49836dd3-19f4-4a43-a019-ac8348f0c805&quot;,
   &quot;from&quot;: &quot;2026-11-01T00:00:00.000Z&quot;,
@@ -174,28 +260,59 @@ curl.exe -i -X POST &quot;http://127.0.0.1:8080/v1/otp/generate&quot; `
     &quot;email.failed&quot;: 0
   }
 }</code></pre>
-<p>For a chart, use the series endpoint:</p>
-<pre><code class="language-powershell">curl.exe &quot;http://127.0.0.1:8080/v1/usage/series?interval=day&amp;from=2026-11-01T00:00:00Z&amp;to=2026-11-28T00:00:00Z&quot; `
-  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot;</code></pre>
-<div class="table-wrap"><table><thead><tr><th>Query</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>from</code></td><td>ISO 8601 date or date-time.</td><td>30 days before <code>to</code></td></tr><tr><td><code>to</code></td><td>ISO 8601 date or date-time.</td><td>now</td></tr><tr><td><code>interval</code></td><td><code>hour</code> or <code>day</code>.</td><td><code>day</code></td></tr></tbody></table></div>
-<p>Rules: the window cannot exceed one year, and an <code>hour</code> series cannot span more than 7 days. Empty buckets come back as zero so a chart has a continuous axis.</p>
-<h3>Step B6. Read deliveries</h3>
-<pre><code class="language-powershell">curl.exe &quot;http://127.0.0.1:8080/v1/notifications/deliveries?limit=20&quot; `
-  -H &quot;Authorization: Bearer $env:OTPAAS_API_KEY&quot;</code></pre>
-<p>Each item has <code>id</code>, <code>verificationId</code>, <code>provider</code>, <code>status</code>, <code>attempts</code>, <code>maxAttempts</code>, <code>lastError</code>, <code>nextAttemptAt</code>, <code>sentAt</code>, <code>createdAt</code>, and <code>updatedAt</code>.</p>
-<p>Recipients and email bodies are never included here. That is deliberate.</p>
-<hr>
-<h2>Scopes</h2>
-<p>Give each key only what it needs.</p>
+<p>For a chart, use <code>GET /v1/usage/series?interval=day&amp;from=...&amp;to=...</code>. The window cannot exceed one year, and an <code>hour</code> series cannot span more than 7 days.</p>
+<h3>Read deliveries</h3>
+<pre><code>GET /v1/notifications/deliveries?limit=20</code></pre>
+<p>Each item has <code>id</code>, <code>verificationId</code>, <code>provider</code>, <code>status</code>, <code>attempts</code>, <code>maxAttempts</code>, <code>lastError</code>, <code>nextAttemptAt</code>, <code>sentAt</code>, <code>createdAt</code>, and <code>updatedAt</code>. Recipients and email bodies are never included.</p>
+<h3>Idempotency</h3>
+<p>Send an <code>Idempotency-Key</code> header on <code>generate</code> and <code>resend</code> when a retry must not create a second code.</p>
+<ul><li>Format: 8–128 characters from <code>A–Z a–z 0–9 . _ : -</code>.</li><li>Same key and same body within 24 hours returns the original response.</li><li>Same key with a different body returns <code>409 IDEMPOTENCY_KEY_REUSED</code>.</li><li>The default TTL is 24 hours.</li></ul>
+<p>Use one key per signup attempt, such as <code>signup-&lt;userId&gt;-&lt;attemptId&gt;</code>.</p>
+<h3>Try it in Postman</h3>
+<p>The repository includes an importable collection at <code>docs/postman/otpaas.postman_collection.json</code>.</p>
+<ol><li>Import the file in Postman.</li><li>Set <code>apiKey</code> and <code>email</code> in the collection variables.</li><li>Run <strong>1. Generate OTP</strong>.</li><li>Run <strong>2. Get latest code (Mailpit)</strong> to read the code from local Mailpit.</li><li>Run <strong>3. Verify OTP</strong>.</li></ol>
+<p>Mailpit must be running at <code>http://localhost:8025</code>.</p>
+<h2>The console</h2>
+<h3>Account and sign-in</h3>
+<p>Sign in at <code>/login</code> or <code>/dashboard/</code>. The session is an httpOnly cookie named <code>otpaas_session</code>. JavaScript cannot read it, and it lasts 30 days by default.</p>
+<p>If you have an API key, open <strong>Use an API key instead</strong> and paste it. Key sessions stay in <code>sessionStorage</code> for that tab.</p>
+<p>Sign out from the sidebar.</p>
+<h3>Organizations</h3>
+<p>The sidebar shows the active organization. A person can belong to several:</p>
+<ul><li>Switch with the dropdown under the organization name.</li><li>Create another with the <strong>+</strong> button. You become its owner.</li></ul>
+<p>The first organization uses your email as its contact address. Later ones use a plus-tagged address, because contact emails must be unique.</p>
+<h3>Projects</h3>
+<p>A project groups API keys for one app or environment. Every organization starts with <strong>Default</strong>.</p>
+<p>Each row shows the project name, the allowed browser origins, and when it was created. Click <strong>New project</strong> to add one.</p>
+<h3>API keys</h3>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>What it does</th></tr></thead><tbody><tr><td>Label</td><td>A name you will recognise, such as <code>Production server</code></td></tr><tr><td>Project</td><td>The app that uses the key. <code>No project</code> keeps tenant-wide.</td></tr><tr><td>Live/Test</td><td>A label for your own workflow</td></tr><tr><td>Scopes</td><td>Permissions the key carries</td></tr><tr><td>Expiry</td><td>Never, 30 days, 90 days, or 1 year</td></tr></tbody></table></div>
+<p>Rules:</p>
+<ul><li>Create one key per server or environment.</li><li>Revoke a key the moment it leaks. Revocation is immediate.</li><li>Deleting a project does not revoke its keys. Revoke them yourself.</li><li>A key created from a session can only carry scopes that session already has.</li></ul>
+<h3>Overview</h3>
+<p>The Overview shows the last 7, 30, or 90 days: generated codes, verified codes, verification rate, email failures, a daily chart, and the newest verifications and deliveries.</p>
+<h3>Verifications</h3>
+<p>Every verification, newest first. Filter by <strong>All</strong>, <strong>Pending</strong>, <strong>Verified</strong>, <strong>Expired</strong>, or <strong>Invalidated</strong>. The columns show the recipient, status, attempts, resend count, created time, and expiry time.</p>
+<div class="table-wrap"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><code>PENDING</code></td><td>Waiting for the user to type the code.</td></tr><tr><td><code>VERIFIED</code></td><td>The right code was entered. The code is used up.</td></tr><tr><td><code>EXPIRED</code></td><td>The time limit passed.</td></tr><tr><td><code>INVALIDATED</code></td><td>Too many wrong attempts, or the code was replaced and then abandoned.</td></tr></tbody></table></div>
+<h3>Deliveries</h3>
+<p>Every email attempt.</p>
+<div class="table-wrap"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><code>PENDING</code></td><td>Queued, not sent yet.</td></tr><tr><td><code>SENDING</code></td><td>A worker has taken it.</td></tr><tr><td><code>SENT</code></td><td>The email provider accepted it.</td></tr><tr><td><code>DEAD</code></td><td>Every retry failed. <code>lastError</code> holds the reason.</td></tr><tr><td><code>SUPERSEDED</code></td><td>A newer code replaced this email before it went out.</td></tr></tbody></table></div>
+<p>Use this page when a user says &quot;I never got the email&quot;. Check <code>lastError</code> first.</p>
+<h3>Branding</h3>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Rule</th></tr></thead><tbody><tr><td>Sender name</td><td>1–100 characters. Empty falls back to your company name.</td></tr><tr><td>Logo URL</td><td>Must start with <code>https://</code>. A square image at least 64×64 works best.</td></tr><tr><td>Brand colour</td><td>Six-digit hex, for example <code>#2563EB</code>.</td></tr></tbody></table></div>
+<p>The next email your organization sends uses the new branding.</p>
+<h3>Roles and scopes</h3>
+<div class="table-wrap"><table><thead><tr><th>Role</th><th>Can do</th></tr></thead><tbody><tr><td><code>OWNER</code></td><td>Everything, including deleting projects.</td></tr><tr><td><code>ADMIN</code></td><td>Everything an owner can do with projects and keys.</td></tr><tr><td><code>MEMBER</code></td><td>Send and read codes, read usage. Cannot create projects or keys.</td></tr></tbody></table></div>
 <div class="table-wrap"><table><thead><tr><th>Scope</th><th>Allows</th></tr></thead><tbody><tr><td><code>otp:write</code></td><td>Generate, resend, and verify codes.</td></tr><tr><td><code>otp:read</code></td><td>List and read verifications, and list deliveries.</td></tr><tr><td><code>usage:read</code></td><td>Read usage summary and series.</td></tr><tr><td><code>keys:manage</code></td><td>List, create, and revoke API keys.</td></tr><tr><td><code>client:read</code></td><td>Read the tenant profile and branding.</td></tr><tr><td><code>client:write</code></td><td>Update branding.</td></tr></tbody></table></div>
-<p>The console reads your profile with <code>client:read</code>. Without it you can still sign in, but the tenant name stays blank. Each page then needs its own scope; a missing scope shows &quot;Not available for this key&quot; instead of data.</p>
-<p>A signed-in person does not hold an API key, so the console grants scopes from their role instead:</p>
-<div class="table-wrap"><table><thead><tr><th>Role</th><th>Scopes granted</th></tr></thead><tbody><tr><td><code>OWNER</code></td><td>All six.</td></tr><tr><td><code>ADMIN</code></td><td>All six.</td></tr><tr><td><code>MEMBER</code></td><td><code>otp:write</code>, <code>otp:read</code>, <code>usage:read</code>, <code>client:read</code>.</td></tr></tbody></table></div>
-<p>A key created from a session can only carry scopes that session already has. <code>MEMBER</code> cannot reach the key routes at all, so the API returns <code>403 INSUFFICIENT_SCOPE</code> before any scope is checked.</p>
+<h3>Operator commands</h3>
+<p>Create an organization and a key from a shell:</p>
+<pre><code class="language-powershell">pnpm create-client -- --email you@company.com --company &quot;Your Company&quot;
+pnpm create-api-key -- --email you@company.com --label &quot;production server&quot;</code></pre>
+<p>Give an existing organization a console login:</p>
+<pre><code class="language-powershell">pnpm create-user -- --email you@company.com --password &quot;at least 10 characters&quot; --client admin@acme.test --role OWNER</code></pre>
 <h2>Limits and defaults</h2>
 <div class="table-wrap"><table><thead><tr><th>Setting</th><th>Default</th><th>Environment variable</th></tr></thead><tbody><tr><td>Code lifetime</td><td>5 minutes</td><td><code>OTP_TTL_SECONDS</code></td></tr><tr><td>Tries per code</td><td>5</td><td><code>OTP_MAX_ATTEMPTS</code></td></tr><tr><td>Resend cooldown</td><td>30 seconds</td><td><code>OTP_RESEND_COOLDOWN_SECONDS</code></td></tr><tr><td>Resends per verification</td><td>3</td><td><code>OTP_MAX_RESENDS</code></td></tr><tr><td>Requests per tenant</td><td>60 per minute</td><td><code>OTP_RATE_LIMIT_CLIENT_PER_MINUTE</code></td></tr><tr><td>Requests per IP</td><td>30 per minute</td><td><code>OTP_RATE_LIMIT_IP_PER_MINUTE</code></td></tr><tr><td>Requests per recipient</td><td>5 per hour</td><td><code>OTP_RATE_LIMIT_EMAIL_PER_HOUR</code></td></tr><tr><td>Email retries</td><td>5</td><td><code>EMAIL_MAX_ATTEMPTS</code></td></tr><tr><td>Verification history</td><td>30 days</td><td><code>RETENTION_VERIFICATIONS_DAYS</code></td></tr><tr><td>Delivery history</td><td>30 days</td><td><code>RETENTION_DELIVERIES_DAYS</code></td></tr><tr><td>Usage history</td><td>90 days</td><td><code>RETENTION_USAGE_DAYS</code></td></tr></tbody></table></div>
 <p>Rate-limited responses are <code>429</code> and include <code>retry-after</code> in seconds.</p>
-<p>The worker deletes rows older than these windows automatically, once a day. Pending codes are never deleted. Set <code>RETENTION_ENABLED=false</code> to turn the automatic cleanup off and run <code>pnpm retention</code> from your own scheduler instead.</p>
+<p>The worker deletes old rows once a day. Pending codes are never deleted.</p>
 <h2>Errors</h2>
 <p>Every error is an RFC 9457 problem document:</p>
 <pre><code class="language-json">{
@@ -208,32 +325,28 @@ curl.exe -i -X POST &quot;http://127.0.0.1:8080/v1/otp/generate&quot; `
   &quot;requestId&quot;: &quot;0f0f0f0f-...&quot;
 }</code></pre>
 <p>Branch on <code>code</code>, not on <code>title</code> or <code>detail</code>. Quote <code>requestId</code> when you ask for help.</p>
-<div class="table-wrap"><table><thead><tr><th>Status</th><th>Code</th><th>Meaning</th><th>What to do</th></tr></thead><tbody><tr><td>400</td><td><code>VALIDATION_ERROR</code></td><td>A field is missing or malformed.</td><td>Read <code>errors[]</code> for the field and reason.</td></tr><tr><td>400</td><td><code>INVALID_IDEMPOTENCY_KEY</code></td><td>The key is not 8–128 allowed characters.</td><td>Use <code>A–Z a–z 0–9 . _ : -</code>.</td></tr><tr><td>401</td><td><code>UNAUTHORIZED</code></td><td>No valid API key or console session on the request.</td><td>Send a key, or sign in again.</td></tr><tr><td>401</td><td><code>INVALID_CREDENTIALS</code></td><td>The email or password is wrong.</td><td>Try again; both are checked the same way.</td></tr><tr><td>401</td><td><code>INVALID_CODE</code></td><td>The user typed the wrong code.</td><td>Show the message; it includes tries left.</td></tr><tr><td>403</td><td><code>INSUFFICIENT_SCOPE</code></td><td>The key or role lacks a scope this route needs.</td><td>Use a key or role that has that scope.</td></tr><tr><td>403</td><td><code>CLIENT_SUSPENDED</code></td><td>The tenant account is suspended.</td><td>Contact the operator.</td></tr><tr><td>403</td><td><code>INVALID_ORIGIN</code></td><td>A cookie request came from an untrusted <code>Origin</code>.</td><td>Use the console on the API host.</td></tr><tr><td>403</td><td><code>NO_ORGANIZATION</code></td><td>The account belongs to no organization.</td><td>Create one, or ask an owner to invite you.</td></tr><tr><td>403</td><td><code>SIGNUP_DISABLED</code></td><td>Public sign-up is turned off on this server.</td><td>Ask the operator for an account.</td></tr><tr><td>404</td><td><code>VERIFICATION_NOT_FOUND</code></td><td>No such verification for this tenant.</td><td>Check the id.</td></tr><tr><td>404</td><td><code>API_KEY_NOT_FOUND</code></td><td>No such key for this tenant.</td><td>Refresh the list.</td></tr><tr><td>404</td><td><code>ORGANIZATION_NOT_FOUND</code></td><td>The account is not a member of that organization.</td><td>Refresh the organization list.</td></tr><tr><td>404</td><td><code>PROJECT_NOT_FOUND</code></td><td>No such project for this organization.</td><td>Refresh the project list.</td></tr><tr><td>409</td><td><code>VERIFICATION_NOT_ACTIVE</code></td><td>The verification is already verified or invalidated.</td><td>Start a new one.</td></tr><tr><td>409</td><td><code>EMAIL_TAKEN</code></td><td>A user with that email already exists.</td><td>Sign in instead, or use another address.</td></tr><tr><td>409</td><td><code>ORGANIZATION_EMAIL_TAKEN</code></td><td>That organization contact email is already in use.</td><td>Use another address for the organization.</td></tr><tr><td>409</td><td><code>PROJECT_ALREADY_EXISTS</code></td><td>A project with that name exists in this organization.</td><td>Pick another name.</td></tr><tr><td>409</td><td><code>IDEMPOTENCY_KEY_REUSED</code></td><td>Same key, different body.</td><td>Use a new key for a new request.</td></tr><tr><td>409</td><td><code>IDEMPOTENCY_REQUEST_IN_PROGRESS</code></td><td>The first request is still running.</td><td>Retry after the <code>retry-after</code> header.</td></tr><tr><td>410</td><td><code>VERIFICATION_EXPIRED</code></td><td>The code lifetime passed.</td><td>Resend or generate a new code.</td></tr><tr><td>429</td><td><code>RATE_LIMITED</code></td><td>A limit was hit.</td><td>Wait for <code>retry-after</code> seconds.</td></tr><tr><td>429</td><td><code>TOO_MANY_ATTEMPTS</code></td><td>The user used every try.</td><td>Generate a new verification.</td></tr></tbody></table></div>
-<h2>Idempotency</h2>
-<p>Send an <code>Idempotency-Key</code> header on <code>generate</code> and <code>resend</code> when a retry must not create a second code.</p>
-<ul><li>Format: 8–128 characters from <code>A–Z a–z 0–9 . _ : -</code>.</li><li>Same key and same body within the TTL returns the original response.</li><li>Same key with a different body returns <code>409 IDEMPOTENCY_KEY_REUSED</code>.</li><li>The default TTL is 24 hours.</li></ul>
-<p>Example: use one key per signup attempt, such as <code>signup-&lt;userId&gt;-&lt;attemptId&gt;</code>.</p>
+<div class="table-wrap"><table><thead><tr><th>Status</th><th>Code</th><th>Meaning</th><th>What to do</th></tr></thead><tbody><tr><td>400</td><td><code>VALIDATION_ERROR</code></td><td>A field is missing or malformed.</td><td>Read <code>errors[]</code>.</td></tr><tr><td>400</td><td><code>INVALID_IDEMPOTENCY_KEY</code></td><td>The key has a bad format.</td><td>Use <code>A–Z a–z 0–9 . _ : -</code>.</td></tr><tr><td>401</td><td><code>UNAUTHORIZED</code></td><td>No valid key or session.</td><td>Send a key, or sign in again.</td></tr><tr><td>401</td><td><code>INVALID_CODE</code></td><td>The user typed the wrong code.</td><td>Show the message with tries left.</td></tr><tr><td>403</td><td><code>INSUFFICIENT_SCOPE</code></td><td>The key lacks a scope this route needs.</td><td>Use a key with that scope.</td></tr><tr><td>403</td><td><code>CLIENT_SUSPENDED</code></td><td>The organization is suspended.</td><td>Contact the operator.</td></tr><tr><td>403</td><td><code>INVALID_ORIGIN</code></td><td>A cookie request came from another origin.</td><td>Use the console on the API host.</td></tr><tr><td>404</td><td><code>VERIFICATION_NOT_FOUND</code></td><td>No such verification for this organization.</td><td>Check the id.</td></tr><tr><td>409</td><td><code>VERIFICATION_NOT_ACTIVE</code></td><td>The code is already verified or invalidated.</td><td>Start a new verification.</td></tr><tr><td>409</td><td><code>IDEMPOTENCY_KEY_REUSED</code></td><td>Same key, different body.</td><td>Use a new key.</td></tr><tr><td>410</td><td><code>VERIFICATION_EXPIRED</code></td><td>The 5-minute window closed.</td><td>Generate a new code.</td></tr><tr><td>429</td><td><code>RATE_LIMITED</code></td><td>A limit was hit.</td><td>Wait for <code>retry-after</code> seconds.</td></tr><tr><td>429</td><td><code>TOO_MANY_ATTEMPTS</code></td><td>The user used every try.</td><td>Generate a new verification.</td></tr></tbody></table></div>
 <h2>Safety rules</h2>
-<ol><li><strong>Never put an API key in a public web page or mobile app.</strong> Anyone can read it. Call the OTP API from your backend, and let the backend hold the key.</li><li><strong>Use one key per environment.</strong> A leaked staging key should never open production.</li><li><strong>Set an expiry</strong> on keys you create for a short job.</li><li><strong>Revoke</strong> a key the moment it leaks. Revocation is immediate.</li><li><strong>Do not log codes.</strong> OTPaaS does not return them, and your application should not store them either.</li><li><strong>Treat a session like a password.</strong> The <code>otpaas_session</code> cookie signs a person in to every organization they belong to. Do not copy it between browsers, and sign out on shared machines.</li></ol>
-<p>The console is the one exception to rule 1: a person pastes their own key into their own browser tab, and it stays in <code>sessionStorage</code>. Console requests made with the cookie are checked against the API's own host; a request from any other origin gets <code>403 INVALID_ORIGIN</code>. Requests that carry an API key are not origin-checked, because a browser never holds one by default.</p>
+<ol><li><strong>Never put an API key in a public web page or mobile app.</strong> Call OTPaaS from your backend.</li><li><strong>Use one key per environment.</strong> A leaked staging key must not open production.</li><li><strong>Set an expiry</strong> on keys you create for a short job.</li><li><strong>Revoke</strong> a key the moment it leaks.</li><li><strong>Do not log codes.</strong> OTPaaS does not return them, and your app should not store them.</li><li><strong>Treat a session like a password.</strong> The <code>otpaas_session</code> cookie signs a person in to every organization they belong to.</li></ol>
+<p>The console is the one exception to rule 1: a person pastes their own key into their own browser tab, and it stays in <code>sessionStorage</code>. Cookie requests are checked against the API host. A request from another origin gets <code>403 INVALID_ORIGIN</code>.</p>
 <h2>Troubleshooting</h2>
-<p><strong>&quot;A valid API key is required.&quot;</strong> The key is wrong, revoked, expired, or was made with a different <code>API_KEY_PEPPER</code>. Create a new one on the server.</p>
-<p><strong>&quot;Sign in to the console to continue.&quot;</strong> There is no session cookie, or it expired. Sign in at <code>/login</code>. A console on a different domain cannot share the cookie; it must send people to the API host.</p>
-<p><strong>&quot;This request came from an untrusted origin.&quot;</strong> The console is open on a different host than the API. The session cookie only works when the console and the API share one origin. Open the console at <code>https://&lt;api-host&gt;/dashboard/</code>, or sign in with an API key instead.</p>
-<p><strong>&quot;A user with this email already exists.&quot;</strong> Sign in instead. If you forgot the password, there is no reset flow yet; an operator can create a new user or change the stored hash.</p>
-<p><strong>&quot;Not available for this key&quot; in the console.</strong> The key is missing the scope for that page. Sign in with a key that has it, or create one with the missing scope.</p>
-<p><strong>The user never gets the email.</strong> Open <strong>Deliveries</strong>. If the status is <code>DEAD</code>, read <code>lastError</code>. If it is <code>SENT</code>, ask the user to check spam, and check that the sending domain is verified with your email provider.</p>
-<p><strong>&quot;The code is incorrect. 0 attempts remaining.&quot;</strong> The verification is used up. Call <code>generate</code> again; do not keep trying.</p>
-<p><strong><code>410 VERIFICATION_EXPIRED</code>.</strong> The 5-minute window closed. Resend also fails once a verification has expired, so generate a new one.</p>
-<p><strong><code>429 RATE_LIMITED</code>.</strong> Wait for the number of seconds in <code>retry-after</code>. Per-recipient limits are the easiest to hit during testing; use different addresses. Sign-in has its own limits: 10 tries per email and 50 per IP in 15 minutes.</p>
-<p><strong>The console signs me out by itself.</strong> The session cookie expired or was deleted, or a request returned <code>401</code>. Sign in again. A key session is different: it lives in <code>sessionStorage</code>, so closing the tab clears it.</p>
-<p><strong>Deliveries stay <code>PENDING</code> and no email arrives.</strong> The API is up but the worker is not running. Check <code>/health/ready</code> for Postgres and Redis, then start the worker with <code>node dist/worker.js</code>.</p>
+<p><strong>&quot;A valid API key is required.&quot;</strong> The key is wrong, revoked, expired, or was made with a different <code>API_KEY_PEPPER</code>. Create a new one.</p>
+<p><strong>&quot;Sign in to the console to continue.&quot;</strong> There is no session cookie, or it expired. Sign in at <code>/login</code>.</p>
+<p><strong>&quot;This request came from an untrusted origin.&quot;</strong> The console is on a different host than the API. Open the console at <code>https://&lt;api-host&gt;/dashboard/</code>, or sign in with an API key.</p>
+<p><strong>&quot;A user with this email already exists.&quot;</strong> Sign in instead. There is no password reset flow yet.</p>
+<p><strong>&quot;Not available for this key&quot; in the console.</strong> The key is missing the scope for that page.</p>
+<p><strong>The user never gets the email.</strong> Open <strong>Deliveries</strong>. If the status is <code>DEAD</code>, read <code>lastError</code>. If it is <code>SENT</code>, ask the user to check spam, and check the sender with your email provider.</p>
+<p><strong>&quot;The code is incorrect. 0 attempts remaining.&quot;</strong> The verification is used up. Call <code>generate</code> again.</p>
+<p><strong><code>410 VERIFICATION_EXPIRED</code>.</strong> The 5-minute window closed. Resend also fails after expiry, so generate a new code.</p>
+<p><strong><code>429 RATE_LIMITED</code>.</strong> Wait for the number of seconds in <code>retry-after</code>. Per-recipient limits are easy to hit while testing; use different addresses.</p>
+<p><strong>Deliveries stay <code>PENDING</code> and no email arrives.</strong> The API is up but the worker is not running. Check <code>/health/ready</code>, then start the worker.</p>
 <h2>Where to go next</h2>
-<ul><li><code>/docs</code> — interactive API reference with request and response schemas.</li><li><code>docs/architecture.md</code> — how the modules and the delivery pipeline fit together.</li><li><code>docs/deployment.md</code> — configuration, migrations, and the runbook.</li><li><code>docs/split-deployment.md</code> — console on Vercel, API on Botkeep.</li></ul>
+<ul><li><code>/docs</code> — interactive API reference with request and response schemas.</li><li><code>docs/integration.md</code> — framework recipes for Express, Next.js, and FastAPI.</li><li><code>docs/architecture.md</code> — how the modules and the delivery pipeline fit.</li><li><code>docs/deployment.md</code> — configuration, migrations, and the runbook.</li></ul>
     </main>
     <footer class="doc-foot">
       <span>OTPaaS · Email OTP as a service</span>
       <a href="./">Console</a>
     </footer>
+    <script src="guide.js" defer></script>
   </body>
 </html>

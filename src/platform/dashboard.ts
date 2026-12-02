@@ -38,19 +38,21 @@ export interface DashboardAssets {
   config: string;
   guideHtml: string;
   guideCss: string;
+  guideJs: string;
 }
 
 export async function loadDashboardAssets(root = DEFAULT_ROOT): Promise<DashboardAssets> {
-  const [html, css, js, config, guideHtml, guideCss] = await Promise.all([
+  const [html, css, js, config, guideHtml, guideCss, guideJs] = await Promise.all([
     readFile(join(root, 'index.html'), 'utf8'),
     readFile(join(root, 'app.css'), 'utf8'),
     readFile(join(root, 'app.js'), 'utf8'),
     readFile(join(root, 'config.js'), 'utf8'),
     readFile(join(root, 'guide.html'), 'utf8'),
     readFile(join(root, 'guide.css'), 'utf8'),
+    readFile(join(root, 'guide.js'), 'utf8'),
   ]);
 
-  return { html, css, js, config, guideHtml, guideCss };
+  return { html, css, js, config, guideHtml, guideCss, guideJs };
 }
 
 export interface DashboardOptions {
@@ -97,5 +99,9 @@ export function registerDashboard<L extends FastifyBaseLogger>(
 
   app.get('/dashboard/guide.css', async (_request, reply) =>
     reply.headers(headers).type('text/css; charset=utf-8').send(options.assets.guideCss),
+  );
+
+  app.get('/dashboard/guide.js', async (_request, reply) =>
+    reply.headers(headers).type('text/javascript; charset=utf-8').send(options.assets.guideJs),
   );
 }

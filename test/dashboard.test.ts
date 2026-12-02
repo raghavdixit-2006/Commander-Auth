@@ -18,6 +18,7 @@ beforeAll(async () => {
     writeFile(join(root, 'config.js'), 'window.OTPAAS_API_BASE = "";'),
     writeFile(join(root, 'guide.html'), '<!doctype html><title>Guide</title>'),
     writeFile(join(root, 'guide.css'), 'body { color: #222; }'),
+    writeFile(join(root, 'guide.js'), 'console.log("guide");'),
   ]);
 
   app = Fastify({ genReqId: () => 'req_test' });
@@ -31,7 +32,7 @@ afterAll(async () => {
 });
 
 describe('loadDashboardAssets', () => {
-  it('reads the six files from the supplied root', async () => {
+  it('reads the seven files from the supplied root', async () => {
     await expect(loadDashboardAssets(root)).resolves.toEqual({
       html: '<!doctype html><title>Console</title>',
       css: 'body { color: #111; }',
@@ -39,6 +40,7 @@ describe('loadDashboardAssets', () => {
       config: 'window.OTPAAS_API_BASE = "";',
       guideHtml: '<!doctype html><title>Guide</title>',
       guideCss: 'body { color: #222; }',
+      guideJs: 'console.log("guide");',
     });
   });
 
@@ -107,6 +109,14 @@ describe('dashboard routes', () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toBe('text/css; charset=utf-8');
     expect(response.body).toBe('body { color: #222; }');
+  });
+
+  it('serves the guide copy-button script', async () => {
+    const response = await app.inject({ method: 'GET', url: '/dashboard/guide.js' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toBe('text/javascript; charset=utf-8');
+    expect(response.body).toBe('console.log("guide");');
   });
 
   it('does not expose other files', async () => {

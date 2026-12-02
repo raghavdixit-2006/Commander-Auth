@@ -181,7 +181,21 @@ export function renderMarkdown(markdown: string): string {
       index += 1;
 
       const label = language === '' ? '' : ` class="language-${escapeHtml(language)}"`;
-      output.push(`<pre><code${label}>${escapeHtml(body.join('\n'))}</code></pre>`);
+      const code = `<pre><code${label}>${escapeHtml(body.join('\n'))}</code></pre>`;
+
+      // A `prompt` block is meant to be pasted into another tool, so it gets a
+      // copy button. Everything else stays a plain code block.
+      if (language === 'prompt') {
+        output.push(
+          `<div class="code-block">` +
+            `<div class="code-head"><span class="code-label">Prompt for your AI agent</span>` +
+            `<button class="code-copy" type="button" data-copy>Copy</button></div>` +
+            `${code}</div>`,
+        );
+        continue;
+      }
+
+      output.push(code);
       continue;
     }
 
@@ -275,6 +289,7 @@ ${body}
       <span>OTPaaS · Email OTP as a service</span>
       <a href="./">Console</a>
     </footer>
+    <script src="guide.js" defer></script>
   </body>
 </html>
 `;

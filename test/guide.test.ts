@@ -35,6 +35,27 @@ describe('console guide', () => {
     expect(html).toContain('<a href="guide">Read the user guide</a>');
   });
 
+  it('gives the AI prompt a copy button that loads an external script', async () => {
+    const html = await read('public/dashboard/guide.html');
+    const script = await read('public/dashboard/guide.js');
+
+    expect(html).toContain('<div class="code-block">');
+    expect(html).toContain('data-copy');
+    expect(html).toContain('Prompt for your AI agent');
+    expect(html).toContain('<script src="guide.js" defer></script>');
+    expect(script).toContain('navigator.clipboard');
+  });
+
+  it('ships the integration recipes linked from the guide', async () => {
+    const markdown = await read('docs/user-guide.md');
+    const integration = await read('docs/integration.md');
+
+    expect(markdown).toContain('docs/integration.md');
+    expect(integration).toContain('## Express (Node.js)');
+    expect(integration).toContain('## Next.js App Router');
+    expect(integration).toContain('## FastAPI (Python)');
+  });
+
   it('ships a valid Postman collection for the OTP flow', async () => {
     const raw = await read('docs/postman/otpaas.postman_collection.json');
     const collection = JSON.parse(raw) as {

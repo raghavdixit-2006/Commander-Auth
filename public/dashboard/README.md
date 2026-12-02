@@ -29,6 +29,7 @@ domain is fixed. Tighten it to the exact API origin once you know it.
 
 `guide.html` and `guide.css` render the end-user guide at `/guide` (Vercel
 `cleanUrls`) and at `/dashboard/guide` when the API serves this folder.
+`guide.js` adds the copy button to prompt blocks.
 
 `guide.html` is generated; do not edit it by hand. Change `docs/user-guide.md`
 at the repository root, then run:

@@ -17,5 +17,6 @@ await Promise.all([
   cp('app.js', `${out}/app.js`),
   cp('guide.html', `${out}/guide.html`),
   cp('guide.css', `${out}/guide.css`),
+  cp('guide.js', `${out}/guide.js`),
 ]);
 await writeFile(`${out}/config.js`, `window.OTPAAS_API_BASE = ${JSON.stringify(base)};\n`);
