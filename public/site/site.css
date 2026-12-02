@@ -727,38 +727,6 @@ svg {
   white-space: nowrap;
 }
 
-.chrome-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  padding: 4px 9px;
-  border: 1px solid rgba(56, 198, 236, 0.24);
-  border-radius: 999px;
-  color: #8be8fa;
-  font-size: 10.5px;
-}
-
-.chrome-live i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent-bright);
-  box-shadow: 0 0 0 3px rgba(56, 198, 236, 0.16);
-  animation: live-pulse 2.4s ease-in-out infinite;
-}
-
-@keyframes live-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.45;
-  }
-}
-
 .product-body {
   padding: 26px 28px 30px;
 }
@@ -1028,14 +996,16 @@ svg {
 .step-index {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--line);
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0;
+  background: var(--ink);
+  color: var(--surface);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -0.03em;
+  line-height: 1;
 }
 
 .step h3 {
@@ -1097,15 +1067,26 @@ svg {
   border-radius: var(--radius-card);
   background: var(--surface);
   transition:
-    border-color 0.3s var(--ease-out),
-    box-shadow 0.3s var(--ease-out),
-    transform 0.3s var(--ease-out);
+    border-color 0.45s var(--ease-out),
+    box-shadow 0.6s var(--ease-out),
+    transform 0.45s var(--ease-out);
 }
 
 .bento-card:hover {
   border-color: var(--line-strong);
-  box-shadow: 0 24px 50px -40px rgba(5, 34, 40, 0.35);
+  box-shadow: 0 18px 44px -34px rgba(5, 34, 40, 0.28);
   transform: translateY(-2px);
+}
+
+/* Reveal styles give every [data-reveal] element an opacity/transform
+   transition. Keep the hover border and shadow transitions too, or the
+   shadow snaps in instead of easing. */
+.js .bento-card[data-reveal] {
+  transition:
+    opacity 0.72s var(--ease-out),
+    transform 0.72s var(--ease-out),
+    border-color 0.45s var(--ease-out),
+    box-shadow 0.6s var(--ease-out);
 }
 
 .bento-card--wide {
@@ -1120,7 +1101,7 @@ svg {
 
 .bento-card--dark:hover {
   border-color: #2b3535;
-  box-shadow: 0 28px 60px -36px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 20px 48px -32px rgba(0, 0, 0, 0.52);
 }
 
 .bento-card--tint {
@@ -1190,9 +1171,38 @@ svg {
   background: #111616;
   color: #dbe7e7;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   letter-spacing: 0;
   line-height: 1.75;
+}
+
+.code-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 20px 14px;
+  margin-top: 20px;
+}
+
+.code-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #748282;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.code-label::after {
+  height: 1px;
+  flex: 1;
+  background: rgba(255, 255, 255, 0.08);
+  content: "";
+}
+
+.code-label + .terminal {
+  margin-top: 8px;
 }
 
 .terminal code {
@@ -1715,6 +1725,10 @@ svg {
   .bento-card,
   .bento-card--wide {
     grid-column: span 1;
+  }
+
+  .terminal {
+    padding-inline: 14px;
   }
 }
 

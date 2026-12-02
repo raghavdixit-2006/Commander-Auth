@@ -288,7 +288,7 @@ export function renderPage(body: string): string {
   </head>
   <body>
     <header class="doc-top">
-      <a class="doc-brand" href="./">
+      <a class="doc-brand" href="/">
         <span class="doc-mark" aria-hidden="true"></span>
         <span class="doc-wordmark">Commander Auth</span>
         <span class="doc-tag">User guide</span>
@@ -302,6 +302,7 @@ ${body}
       <span>Commander Auth · Email OTP as a service</span>
       <a href="./">Console</a>
     </footer>
+    <script src="config.js"></script>
     <script src="guide.js" defer></script>
   </body>
 </html>

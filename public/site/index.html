@@ -129,10 +129,6 @@
                   <i></i><i></i><i></i>
                 </span>
                 <span class="chrome-url">console.commander-auth.dev</span>
-                <span class="chrome-live">
-                  <i aria-hidden="true"></i>
-                  Live
-                </span>
               </div>
 
               <div class="product-body">
@@ -237,7 +233,7 @@
 
           <ol class="steps">
             <li class="step" data-reveal>
-              <span class="step-index">01</span>
+              <span class="step-index">1</span>
               <div class="step-body">
                 <h3>Generate</h3>
                 <p>
@@ -249,7 +245,7 @@
             </li>
 
             <li class="step" data-reveal>
-              <span class="step-index">02</span>
+              <span class="step-index">2</span>
               <div class="step-body">
                 <h3>Deliver</h3>
                 <p>
@@ -261,7 +257,7 @@
             </li>
 
             <li class="step" data-reveal>
-              <span class="step-index">03</span>
+              <span class="step-index">3</span>
               <div class="step-body">
                 <h3>Verify</h3>
                 <p>
@@ -278,7 +274,7 @@
       <section class="section section--platform" id="platform">
         <div class="container">
           <div class="section-heading" data-reveal>
-            <h2 class="section-title">Built like infrastructure,<br />not a side project.</h2>
+            <h2 class="section-title">Built like infrastructure,<br />ready for production.</h2>
             <p class="section-copy">
               Tenant isolation, scoped keys, delivery retries, and a full audit trail. No hidden
               state in the browser.
@@ -300,11 +296,29 @@
                 Grant only the scopes a service needs. Secrets are shown once, stored hashed, and
                 revocable the moment one leaks.
               </p>
-              <pre class="terminal"><code><span class="t-dim">$</span> curl -X POST /v1/otp/generate \
+              <div class="code-pair">
+                <div class="code-sample">
+                  <p class="code-label">cURL</p>
+                  <pre class="terminal"><code><span class="t-dim">$</span> curl -X POST /v1/otp/generate \
   -H <span class="t-str">"Authorization: Bearer cauth_live_…"</span> \
   -d <span class="t-str">'{"email":"ada@example.com"}'</span>
 
 <span class="t-dim">{ "id": "9f2c…", "status": "PENDING" }</span></code></pre>
+                </div>
+                <div class="code-sample">
+                  <p class="code-label">JavaScript</p>
+                  <pre class="terminal"><code><span class="t-dim">const</span> url = <span class="t-str">"/v1/otp/generate"</span>;
+<span class="t-dim">const</span> email = <span class="t-str">"ada@example.com"</span>;
+<span class="t-dim">const</span> auth = <span class="t-str">`Bearer ${key}`</span>;
+<span class="t-dim">const</span> res = <span class="t-dim">await</span> fetch(url, {
+  method: <span class="t-str">"POST"</span>,
+  headers: { authorization: auth },
+  body: JSON.stringify({ email }),
+});
+
+<span class="t-dim">// 201 PENDING</span></code></pre>
+                </div>
+              </div>
               <div class="scope-row">
                 <span class="scope">otp:write</span>
                 <span class="scope">otp:read</span>

@@ -450,6 +450,14 @@ code {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: fit-content;
+  color: inherit;
+  text-decoration: none;
+  transition: opacity 0.2s var(--ease-out);
+}
+
+.auth-aside-top:hover {
+  opacity: 0.82;
 }
 
 .auth-wordmark {
@@ -957,45 +965,6 @@ code {
   gap: 12px;
   padding-top: 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.connection {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: rgba(255, 255, 255, 0.46);
-  font-size: 10.5px;
-}
-
-.pulse {
-  position: relative;
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-  background: #46e0a4;
-}
-
-.pulse::after {
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  background: rgba(70, 224, 164, 0.18);
-  animation: pulse 2.6s ease-in-out infinite;
-  content: "";
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 0.4;
-    transform: scale(0.8);
-  }
-
-  50% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
 }
 
 .foot-links {
