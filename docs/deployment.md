@@ -141,17 +141,13 @@ Supabase's root certificate is not in Node's trust store. Add
 verifying), or install Supabase's CA certificate. Without one of the two,
 connections fail with `SELF_SIGNED_CERT_IN_CHAIN`.
 
-Supabase also reserves the `auth` schema for Supabase Auth, and this app has an
-`auth` schema of its own. Use a dedicated database inside the project instead of
-the default `postgres` database:
+Supabase also reserves the `auth` schema for Supabase Auth. The app's API-key
+tables therefore live in a schema named `app_auth`, which keeps the default
+`postgres` database usable and makes every table visible in the Supabase Table
+Editor. Point `DATABASE_URL` at `/postgres`; no extra database is needed.
 
-```sql
-CREATE DATABASE otpaas;
-```
-
-Then point `DATABASE_URL` at `/otpaas`. The app's schemas stay separate from
-Supabase's internal ones, and migrations run unchanged. Supavisor supports
-custom databases in session mode.
+If you previously created a separate database, it can be dropped. Nothing in the
+app depends on it.
 
 ### Server and hardening
 
@@ -495,7 +491,7 @@ where id = '<client-id>';
 
 Suspend the tenant before revoking individual keys: the auth guard checks
 tenant status on every request. Reissue keys with `pnpm create-api-key` and
-remove the old rows from `auth.api_keys`.
+remove the old rows from `app_auth.api_keys`.
 
 ### Secret rotation
 

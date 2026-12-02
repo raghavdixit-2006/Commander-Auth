@@ -11,7 +11,7 @@ import { AuthService, type ClientStatus } from './internal/service.js';
  * Public interface of the auth module.
  *
  * Key issuance and validation both live behind this factory. Nothing outside
- * `modules/auth/` touches the `auth` schema or the pepper directly.
+ * `modules/auth/` touches the `app_auth` schema or the pepper directly.
  */
 export interface CreateAuthModuleOptions {
   db: NodePgDatabase;

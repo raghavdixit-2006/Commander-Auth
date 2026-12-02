@@ -194,8 +194,9 @@ METRICS_ENABLED=false
 the API-served copy cannot call a different origin because its CSP is
 `connect-src 'self'`.
 
-For Supabase, use the shared pooler in session mode and a dedicated `otpaas`
-database. Supabase reserves the `auth` schema, which this app also uses. See
+For Supabase, use the shared pooler in session mode and the default `postgres`
+database. Supabase reserves the `auth` schema, so the app's API-key tables use
+`app_auth`. See
 [deployment.md](deployment.md#required) for the exact connection string.
 
 Generate the three secrets locally, never in a chat or a commit:

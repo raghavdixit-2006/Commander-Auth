@@ -11,7 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { ApiKeyEnvironment } from './keys.js';
 
-export const authSchema = pgSchema('auth');
+export const authSchema = pgSchema('app_auth');
 
 /**
  * `client_id` is a value, not a foreign key. Clients are owned by the clients

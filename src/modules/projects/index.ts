@@ -10,7 +10,7 @@ import { ProjectsService } from './internal/service.js';
  * Public interface of the projects module.
  *
  * Projects group API keys and allowed browser origins. The module never reads
- * the clients or auth schemas; it only stores the owning `client_id` value.
+ * the clients or app_auth schemas; it only stores the owning `client_id` value.
  */
 export interface ProjectsModule {
   service: ProjectsService;

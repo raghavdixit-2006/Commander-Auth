@@ -30,7 +30,7 @@ Each module owns one PostgreSQL schema and its public surface is
 
 | Module         | Owns                                                    | Schema                                |
 | -------------- | ------------------------------------------------------- | ------------------------------------- |
-| `auth`         | API key issuance, HMAC hashing, scopes, revocation      | `auth.api_keys`                       |
+| `app_auth`     | API key issuance, HMAC hashing, scopes, revocation      | `app_auth.api_keys`                   |
 | `clients`      | Tenant profile, status, branding                        | `clients.clients`                     |
 | `otp`          | Verification lifecycle, Redis challenges, outbox        | `otp.verifications`, `otp.otp_outbox` |
 | `notification` | Email deliveries, provider adapters, templates, retries | `notification.email_deliveries`       |

@@ -43,7 +43,7 @@ CREATE TABLE "projects"."projects" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "auth"."api_keys" ADD COLUMN "project_id" uuid;--> statement-breakpoint
+ALTER TABLE "app_auth"."api_keys" ADD COLUMN "project_id" uuid;--> statement-breakpoint
 CREATE INDEX "memberships_client_idx" ON "accounts"."memberships" USING btree ("client_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "sessions_token_hash_idx" ON "accounts"."sessions" USING btree ("token_hash");--> statement-breakpoint
 CREATE INDEX "sessions_user_idx" ON "accounts"."sessions" USING btree ("user_id");--> statement-breakpoint
@@ -51,4 +51,4 @@ CREATE INDEX "sessions_expires_idx" ON "accounts"."sessions" USING btree ("expir
 CREATE UNIQUE INDEX "users_email_normalized_idx" ON "accounts"."users" USING btree ("email_normalized");--> statement-breakpoint
 CREATE UNIQUE INDEX "projects_client_name_idx" ON "projects"."projects" USING btree ("client_id","name");--> statement-breakpoint
 CREATE INDEX "projects_client_idx" ON "projects"."projects" USING btree ("client_id");--> statement-breakpoint
-CREATE INDEX "api_keys_project_idx" ON "auth"."api_keys" USING btree ("project_id");
+CREATE INDEX "api_keys_project_idx" ON "app_auth"."api_keys" USING btree ("project_id");

@@ -37,7 +37,7 @@ describe('DrizzleApiKeysRepository (integration)', () => {
   });
 
   beforeEach(async () => {
-    await pool.query('truncate table auth.api_keys');
+    await pool.query('truncate table app_auth.api_keys');
   });
 
   function newKey(overrides: Partial<CreateApiKeyRecord> = {}): CreateApiKeyRecord {
