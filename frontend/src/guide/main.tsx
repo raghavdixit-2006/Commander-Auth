@@ -1,16 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrandMark } from '../shared/BrandMark.js';
-import '../shared/placeholder.css';
-
-function Placeholder() {
-  return (
-    <main className="placeholder">
-      <BrandMark className="brand-mark" />
-      <h1>User guide</h1>
-    </main>
-  );
-}
+import { App } from './App.js';
+import './guide.css';
 
 const root = document.getElementById('root');
 
@@ -20,6 +11,6 @@ if (root === null) {
 
 createRoot(root).render(
   <StrictMode>
-    <Placeholder />
+    <App />
   </StrictMode>,
 );
