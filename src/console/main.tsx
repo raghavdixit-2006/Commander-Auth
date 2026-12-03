@@ -1,17 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router';
-import { BrandMark } from '../shared/BrandMark.js';
-import '../shared/placeholder.css';
-
-function Placeholder() {
-  return (
-    <main className="placeholder">
-      <BrandMark className="brand-mark" />
-      <h1>Console</h1>
-    </main>
-  );
-}
+import { App } from './App.js';
+import './app.css';
 
 const root = document.getElementById('root');
 
@@ -21,10 +11,6 @@ if (root === null) {
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter basename="/dashboard">
-      <Routes>
-        <Route path="*" element={<Placeholder />} />
-      </Routes>
-    </BrowserRouter>
+    <App />
   </StrictMode>,
 );
