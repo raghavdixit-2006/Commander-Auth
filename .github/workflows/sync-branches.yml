@@ -1,0 +1,34 @@
+name: Sync package branches
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+
+# The push uses the workflow token. The repository must allow read and write
+# workflow permissions (Settings -> Actions -> General -> Workflow permissions),
+# or this job will fail at the push step.
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-package-branches
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Split backend/ and frontend/
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # subtree split needs the full history of both prefixes.
+          fetch-depth: 0
+
+      - name: Update backend and frontend branches
+        run: ./scripts/sync-branches.sh --push
