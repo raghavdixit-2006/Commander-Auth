@@ -59,11 +59,11 @@ push to `main`, or run the script and push it yourself.
 
 Use `main` and set the project root to the package folder.
 
-| Workload   | Branch   | Project root |
-| ---------- | -------- | ------------ |
-| `api`      | `main`   | `backend/`   |
-| `worker`   | `main`   | `backend/`   |
-| `frontend` | `main`   | `frontend/`  |
+| Workload   | Branch | Project root |
+| ---------- | ------ | ------------ |
+| `api`      | `main` | `backend/`   |
+| `worker`   | `main` | `backend/`   |
+| `frontend` | `main` | `frontend/`  |
 
 This avoids waiting for a branch sync, but each workload still builds only its
 own package.
