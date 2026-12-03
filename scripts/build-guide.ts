@@ -275,7 +275,7 @@ export function renderPage(body: string): string {
     <title>Commander Auth · User guide</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2338c6ec'/%3E%3Cg fill='%23060808'%3E%3Ccircle cx='10' cy='10' r='1.7'/%3E%3Ccircle cx='16' cy='10' r='1.7'/%3E%3Ccircle cx='22' cy='10' r='1.7'/%3E%3Ccircle cx='10' cy='16' r='1.7'/%3E%3Ccircle cx='16' cy='16' r='1.7'/%3E%3Ccircle cx='22' cy='16' r='1.7'/%3E%3Ccircle cx='10' cy='22' r='1.7'/%3E%3Ccircle cx='16' cy='22' r='1.7'/%3E%3Ccircle cx='22' cy='22' r='1.7'/%3E%3C/g%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23070909'/%3E%3Cg transform='translate(-0.703 0.692) scale(0.032432)' fill='none' stroke='%23f5f8f8' stroke-width='26' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M380 340C410 180 620 150 710 290C740 340 750 400 745 450C780 410 845 400 845 445C845 500 780 555 720 570C700 680 620 765 530 780C545 735 515 715 480 730C430 755 360 795 290 780C365 730 385 670 305 655C255 645 215 660 185 680C205 605 260 575 315 555C360 535 360 495 300 485C250 475 230 455 260 430C305 395 365 400 380 340Z'/%3E%3Cellipse cx='535' cy='375' rx='28' ry='42' transform='rotate(-10 535 375)' fill='%23f5f8f8' stroke='none'/%3E%3Cellipse cx='672' cy='352' rx='26' ry='38' transform='rotate(-10 672 352)' fill='%23f5f8f8' stroke='none'/%3E%3Cpath d='M580 412C605 422 632 414 652 396C656 418 636 440 610 440C588 440 575 425 580 412Z' fill='%23f5f8f8' stroke='none'/%3E%3C/g%3E%3C/svg%3E"
     />
     <link
       rel="preload"
@@ -289,7 +289,22 @@ export function renderPage(body: string): string {
   <body>
     <header class="doc-top">
       <a class="doc-brand" href="/">
-        <span class="doc-mark" aria-hidden="true"></span>
+        <svg class="doc-mark" viewBox="145 102 740 740" aria-hidden="true" focusable="false">
+          <path
+            d="M 380 340C 410 180 620 150 710 290C 740 340 750 400 745 450C 780 410 845 400 845 445C 845 500 780 555 720 570C 700 680 620 765 530 780C 545 735 515 715 480 730C 430 755 360 795 290 780C 365 730 385 670 305 655C 255 645 215 660 185 680C 205 605 260 575 315 555C 360 535 360 495 300 485C 250 475 230 455 260 430C 305 395 365 400 380 340 Z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="26"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <ellipse cx="535" cy="375" rx="28" ry="42" transform="rotate(-10 535 375)" fill="currentColor" />
+          <ellipse cx="672" cy="352" rx="26" ry="38" transform="rotate(-10 672 352)" fill="currentColor" />
+          <path
+            d="M 580 412C 605 422 632 414 652 396C 656 418 636 440 610 440C 588 440 575 425 580 412 Z"
+            fill="currentColor"
+          />
+        </svg>
         <span class="doc-wordmark">Commander Auth</span>
         <span class="doc-tag">User guide</span>
       </a>

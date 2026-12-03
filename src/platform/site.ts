@@ -29,21 +29,23 @@ export interface SiteAssets {
   css: string;
   js: string;
   config: string;
+  brandMark: string;
   font: Buffer;
 }
 
 export async function loadSiteAssets(root = DEFAULT_ROOT): Promise<SiteAssets> {
-  const [index, signup, login, css, js, config, font] = await Promise.all([
+  const [index, signup, login, css, js, config, brandMark, font] = await Promise.all([
     readFile(join(root, 'index.html'), 'utf8'),
     readFile(join(root, 'signup.html'), 'utf8'),
     readFile(join(root, 'login.html'), 'utf8'),
     readFile(join(root, 'site.css'), 'utf8'),
     readFile(join(root, 'site.js'), 'utf8'),
     readFile(join(root, 'config.js'), 'utf8'),
+    readFile(join(root, 'brand-mark.svg'), 'utf8'),
     readFile(join(root, 'fonts', 'figtree-latin-var.woff2')),
   ]);
 
-  return { index, signup, login, css, js, config, font };
+  return { index, signup, login, css, js, config, brandMark, font };
 }
 
 export interface SiteOptions {
@@ -85,6 +87,10 @@ export function registerSite<L extends FastifyBaseLogger>(
 
   app.get('/site-config.js', async (_request, reply) =>
     reply.headers(headers).type('text/javascript; charset=utf-8').send(options.assets.config),
+  );
+
+  app.get('/brand-mark.svg', async (_request, reply) =>
+    reply.headers(headers).type('image/svg+xml; charset=utf-8').send(options.assets.brandMark),
   );
 
   // Figtree is self-hosted because the content security policy forbids a font

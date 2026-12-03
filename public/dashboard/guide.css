@@ -108,17 +108,7 @@ body {
   width: 28px;
   height: 28px;
   flex: none;
-  border-radius: 8.5px;
-  background:
-    radial-gradient(circle at 9px 9px, var(--nav) 1.55px, transparent 1.7px),
-    radial-gradient(circle at 14px 9px, var(--nav) 1.55px, transparent 1.7px),
-    radial-gradient(circle at 19px 9px, var(--nav) 1.55px, transparent 1.7px),
-    radial-gradient(circle at 9px 14px, var(--nav) 1.55px, transparent 1.7px),
-    radial-gradient(circle at 14px 14px, var(--nav) 1.55px, transparent 1.7px),
-    radial-gradient(circle at 19px 14px, var(--nav) 1.55px, transparent 1.7px),
-    radial-gradient(circle at 9px 19px, var(--nav) 1.55px, transparent 1.7px),
-    radial-gradient(circle at 14px 19px, var(--nav) 1.55px, transparent 1.7px),
-    radial-gradient(circle at 19px 19px, var(--nav) 1.55px, transparent 1.7px), var(--accent-bright);
+  color: var(--ink);
 }
 
 .doc-wordmark {

@@ -545,7 +545,7 @@ code {
   width: 28px;
   height: 28px;
   flex: none;
-  color: var(--accent-bright);
+  color: var(--ink);
 }
 
 .auth-mobile-mark svg {
@@ -740,7 +740,6 @@ code {
   height: 30px;
   flex: none;
   place-items: center;
-  color: var(--accent-bright);
 }
 
 .brand-mark svg {
