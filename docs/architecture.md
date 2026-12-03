@@ -7,7 +7,9 @@ their users receive.
 ## Shape
 
 A **modular monolith**: one codebase, one database, two process types built
-from the same source.
+from the same source. This package is the backend. The React site, console, and
+guide are a separate package in [`../../frontend`](../../frontend); they call the
+API over HTTP and share no code or database access.
 
 | Process | Entry point     | Responsibility                                                    |
 | ------- | --------------- | ----------------------------------------------------------------- |
@@ -135,6 +137,10 @@ which bounds the impact.
   trusting a path parameter.
 - Outbox payloads are encrypted at rest; logs redact authorization headers,
   cookies, and email/payload fields.
+- Cookie-authenticated writes check the `Origin` header against
+  `TRUSTED_ORIGINS`, so a frontend proxy can sit on a different origin without
+  opening the API to cross-site writes. API-key requests do not use cookies and
+  are not part of that check.
 - HTTP responses carry `nosniff`, `DENY` framing, `no-referrer`, and
   `no-store`; request body size and request duration are bounded.
 

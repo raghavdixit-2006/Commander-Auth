@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Commander Auth local",
-    "description": "Send and verify an email OTP against a local Commander Auth instance.\n\nBefore you start:\n1. Run `docker compose up -d`.\n2. Run `pnpm dev` in one terminal and `pnpm worker` in another.\n3. Create a key with `pnpm create-api-key -- --email admin@acme.test --label \"postman\"`.\n\nSet the collection variables `apiKey` and `email`, then run the requests in order:\nGenerate OTP -> Get latest code (Mailpit) -> Verify OTP.\n\nThe Mailpit request copies the six-digit code into the `code` variable, so you do not have to paste it by hand.",
+    "description": "Send and verify an email OTP against a local Commander Auth instance.\n\nBefore you start:\n1. Open the backend package: `cd backend`.\n2. Run `docker compose up -d`.\n3. Run `pnpm dev` in one terminal and `pnpm worker` in another.\n4. Create a key with `pnpm create-api-key -- --email admin@acme.test --label \"postman\"`.\n\nThis collection calls the API host directly, `http://localhost:8080` by default. The site and console live in the separate frontend package.\n\nSet the collection variables `apiKey` and `email`, then run the requests in order:\nGenerate OTP -> Get latest code (Mailpit) -> Verify OTP.\n\nThe Mailpit request copies the six-digit code into the `code` variable, so you do not have to paste it by hand.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {

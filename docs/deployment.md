@@ -2,11 +2,12 @@
 
 This document covers running Commander Auth outside local development: configuration,
 processes, migrations, email-provider setup, health checks, and the on-call
-runbook.
+runbook. For the three-workload Botkeep setup, see
+[Deploy on Botkeep](deployment-botkeep.md).
 
 ## Processes
 
-Build once, then run two processes from the same artifact:
+Build once, then run two processes from the same backend artifact:
 
 ```bash
 pnpm install --frozen-lockfile
@@ -151,19 +152,22 @@ app depends on it.
 
 ### Server and hardening
 
-| Variable               | Default     | Notes                                                                             |
-| ---------------------- | ----------- | --------------------------------------------------------------------------------- |
-| `NODE_ENV`             | development | Set to `production` outside local development                                     |
-| `HOST`                 | `0.0.0.0`   | Bind address                                                                      |
-| `PORT`                 | `8080`      | API port                                                                          |
-| `LOG_LEVEL`            | `info`      | Pino level                                                                        |
-| `LOG_PRETTY`           | `true`      | Human-readable logs outside production; always JSON in production                 |
-| `BODY_LIMIT_BYTES`     | `65536`     | Maximum JSON request body                                                         |
-| `REQUEST_TIMEOUT_MS`   | `30000`     | Maximum time to receive a full request; `0` disables                              |
-| `OPENAPI_ENABLED`      | `true`      | `/docs/json` and `/docs`; set `false` for a private API                           |
-| `CORS_ALLOWED_ORIGINS` | unset       | Comma-separated browser origins allowed cross-origin; blank is same-origin only   |
-| `TRUSTED_ORIGINS`      | unset       | Exact http(s) origins allowed to send cookie-authenticated writes through a proxy |
-| `TRUST_PROXY`          | `false`     | Reverse-proxy hops, or a comma-separated list of proxy IPs/CIDRs; never `true`    |
+| Variable                 | Default     | Notes                                                                             |
+| ------------------------ | ----------- | --------------------------------------------------------------------------------- |
+| `NODE_ENV`               | development | Set to `production` outside local development                                     |
+| `HOST`                   | `0.0.0.0`   | Bind address                                                                      |
+| `PORT`                   | `8080`      | API port                                                                          |
+| `LOG_LEVEL`              | `info`      | Pino level                                                                        |
+| `LOG_PRETTY`             | `true`      | Human-readable logs outside production; always JSON in production                 |
+| `BODY_LIMIT_BYTES`       | `65536`     | Maximum JSON request body                                                         |
+| `REQUEST_TIMEOUT_MS`     | `30000`     | Maximum time to receive a full request; `0` disables                              |
+| `OPENAPI_ENABLED`        | `true`      | `/docs/json` and `/docs`; set `false` for a private API                           |
+| `CORS_ALLOWED_ORIGINS`   | unset       | Comma-separated browser origins allowed cross-origin; blank is same-origin only   |
+| `TRUSTED_ORIGINS`        | unset       | Exact http(s) origins allowed to send cookie-authenticated writes through a proxy |
+| `TRUST_PROXY`            | `false`     | Reverse-proxy hops, or a comma-separated list of proxy IPs/CIDRs; never `true`    |
+| `CONSOLE_SIGNUP_ENABLED` | `true`      | Public self-serve sign-up at `/v1/console/auth/signup`                            |
+| `SESSION_TTL_DAYS`       | `30`        | Absolute console session lifetime, in days                                        |
+| `SESSION_COOKIE_SECURE`  | auto        | `true` in production, `false` elsewhere; set `false` only for local HTTP          |
 
 `SERVER_PORT` is accepted as a fallback when `PORT` is unset, for hosts such as
 Botkeep that inject the assigned HTTP port under that name.
@@ -305,14 +309,20 @@ account is not approved for sending yet. In a delivery row, check `last_error`.
 
 ## Frontend
 
-The tenant console and marketing site live in a separate React/Vite package.
-The API only serves `/v1`, `/docs`, health, and metrics routes; it does not ship
-static UI.
+The tenant console, marketing site, and user guide live in a separate React/Vite
+package, [`../../frontend`](../../frontend). The API only serves `/v1`, `/docs`,
+health, and metrics routes; it does not ship static UI.
 
-When a frontend proxy fronts the API, set `TRUSTED_ORIGINS` and `TRUST_PROXY`
-so cookie-authenticated writes pass the CSRF check and rate limits use the real
-client IP. `TRUST_PROXY=true` is rejected; see
+The browser calls the frontend origin for everything. The frontend server
+proxies `/v1` and `/docs` to the API. Set `TRUSTED_ORIGINS` to the frontend's
+exact public origin and `TRUST_PROXY` to the proxy hop count so
+cookie-authenticated writes pass the CSRF check and rate limits use the real
+client IP. `TRUST_PROXY=true` is rejected. Leave `CORS_ALLOWED_ORIGINS` unset
+unless a browser calls the API origin directly; see
 [Server and hardening](#server-and-hardening).
+
+The complete deployment sequence, environment per workload, and verification
+steps are in [Deploy on Botkeep](deployment-botkeep.md).
 
 ## Database migrations
 
@@ -521,7 +531,8 @@ active in Neon; deleting a file does not invalidate a credential.
 - [ ] PostgreSQL and Redis are private, not publicly reachable.
 - [ ] Secrets come from a secret manager, not an image or repository.
 - [ ] `OPENAPI_ENABLED=false` if documentation should not be public.
-- [ ] `CORS_ALLOWED_ORIGINS` lists only trusted console origins; no bare `*`.
+- [ ] `TRUSTED_ORIGINS` lists only the frontend's exact origin.
+- [ ] `CORS_ALLOWED_ORIGINS` is unset unless a browser calls the API directly; no bare `*`.
 - [ ] `/metrics` restricted to the monitoring network or protected by `METRICS_TOKEN`.
 - [ ] Database backups enabled and restore tested.
 - [ ] Log retention and PII policy agreed (logs redact common PII fields but not every custom `metadata` value).
