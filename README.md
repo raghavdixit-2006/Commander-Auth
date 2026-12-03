@@ -125,6 +125,12 @@ The console can also run on Vercel while the API runs on Botkeep. That setup
 uses a separate branch for each host and an explicit CORS allowlist; see
 [Split deployment](docs/split-deployment.md).
 
+When a frontend proxy fronts the API, set `TRUSTED_ORIGINS` to that proxy's
+exact origin(s) so cookie-authenticated writes pass the CSRF check, and set
+`TRUST_PROXY` to the proxy hop count or its IPs/CIDRs so rate limits use the
+real client IP. `TRUST_PROXY=true` is rejected; see
+[Deployment](docs/deployment.md#server-and-hardening).
+
 ## Commands
 
 ```powershell

@@ -60,6 +60,7 @@ function unauthorized(message = 'A valid API key is required.'): AppError {
 export function createAuthenticator(
   validator: ApiKeyValidator,
   session?: SessionCredentials,
+  trustedOrigins: readonly string[] = [],
 ): AuthGuard {
   return (requiredScope) => async (request: FastifyRequest) => {
     const raw = extractApiKey(request);
@@ -82,7 +83,7 @@ export function createAuthenticator(
       if (identity) {
         // Cookie-authenticated writes need CSRF protection. API keys do not:
         // a browser never attaches them automatically.
-        assertTrustedOrigin(request);
+        assertTrustedOrigin(request, trustedOrigins);
 
         const scopes = scopesForRole(identity.role);
 

@@ -10,8 +10,15 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  *
  * Requests without an `Origin` header are not browser cross-site requests, so
  * they pass. A browser always sends `Origin` on POST/PATCH/DELETE.
+ *
+ * A frontend proxy puts the browser's origin on a different host from the API,
+ * so the exact origins that may write are passed in by the composition root.
+ * The list is config-validated: no wildcards, paths, or queries.
  */
-export function assertTrustedOrigin(request: FastifyRequest): void {
+export function assertTrustedOrigin(
+  request: FastifyRequest,
+  trustedOrigins: readonly string[] = [],
+): void {
   if (SAFE_METHODS.has(request.method.toUpperCase())) {
     return;
   }
@@ -22,17 +29,21 @@ export function assertTrustedOrigin(request: FastifyRequest): void {
     return;
   }
 
-  let host: string;
+  let url: URL;
 
   try {
-    host = new URL(origin).host;
+    url = new URL(origin);
   } catch {
     throw invalidOrigin();
   }
 
   const requestHost = request.headers.host;
 
-  if (typeof requestHost === 'string' && host === requestHost) {
+  if (typeof requestHost === 'string' && url.host === requestHost) {
+    return;
+  }
+
+  if (trustedOrigins.includes(url.origin)) {
     return;
   }
 

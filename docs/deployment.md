@@ -151,21 +151,35 @@ app depends on it.
 
 ### Server and hardening
 
-| Variable               | Default     | Notes                                                                           |
-| ---------------------- | ----------- | ------------------------------------------------------------------------------- |
-| `NODE_ENV`             | development | Set to `production` outside local development                                   |
-| `HOST`                 | `0.0.0.0`   | Bind address                                                                    |
-| `PORT`                 | `8080`      | API port                                                                        |
-| `LOG_LEVEL`            | `info`      | Pino level                                                                      |
-| `LOG_PRETTY`           | `true`      | Human-readable logs outside production; always JSON in production               |
-| `BODY_LIMIT_BYTES`     | `65536`     | Maximum JSON request body                                                       |
-| `REQUEST_TIMEOUT_MS`   | `30000`     | Maximum time to receive a full request; `0` disables                            |
-| `OPENAPI_ENABLED`      | `true`      | `/docs/json` and `/docs`; set `false` for a private API                         |
-| `DASHBOARD_ENABLED`    | `true`      | Tenant console at `/dashboard`; set `false` for a private API                   |
-| `CORS_ALLOWED_ORIGINS` | unset       | Comma-separated browser origins allowed cross-origin; blank is same-origin only |
+| Variable               | Default     | Notes                                                                             |
+| ---------------------- | ----------- | --------------------------------------------------------------------------------- |
+| `NODE_ENV`             | development | Set to `production` outside local development                                     |
+| `HOST`                 | `0.0.0.0`   | Bind address                                                                      |
+| `PORT`                 | `8080`      | API port                                                                          |
+| `LOG_LEVEL`            | `info`      | Pino level                                                                        |
+| `LOG_PRETTY`           | `true`      | Human-readable logs outside production; always JSON in production                 |
+| `BODY_LIMIT_BYTES`     | `65536`     | Maximum JSON request body                                                         |
+| `REQUEST_TIMEOUT_MS`   | `30000`     | Maximum time to receive a full request; `0` disables                              |
+| `OPENAPI_ENABLED`      | `true`      | `/docs/json` and `/docs`; set `false` for a private API                           |
+| `DASHBOARD_ENABLED`    | `true`      | Tenant console at `/dashboard`; set `false` for a private API                     |
+| `CORS_ALLOWED_ORIGINS` | unset       | Comma-separated browser origins allowed cross-origin; blank is same-origin only   |
+| `TRUSTED_ORIGINS`      | unset       | Exact http(s) origins allowed to send cookie-authenticated writes through a proxy |
+| `TRUST_PROXY`          | `false`     | Reverse-proxy hops, or a comma-separated list of proxy IPs/CIDRs; never `true`    |
 
 `SERVER_PORT` is accepted as a fallback when `PORT` is unset, for hosts such as
 Botkeep that inject the assigned HTTP port under that name.
+
+A frontend proxy puts the browser on a different origin from the API. Set
+`TRUSTED_ORIGINS` to the proxy's exact public origin (no wildcard, path, or
+query) so console sign-in and other cookie-authenticated writes pass the CSRF
+check. Same-host requests still pass without it.
+
+Set `TRUST_PROXY` so Fastify derives the client IP from `X-Forwarded-For`
+instead of the proxy's address; per-IP rate limits and request logs use that
+derived value. Use the number of proxies in front of the API, or name their
+IPs/CIDRs. To find the hop count, compare the `X-Forwarded-For` value the app
+sees with the real client IP. Never set `TRUST_PROXY=true`: trusting every
+upstream lets a client spoof the header and dodge rate limits.
 
 ### OTP engine
 

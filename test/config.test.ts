@@ -123,6 +123,60 @@ describe('loadConfig', () => {
     ).toBe('https://app.vercel.app, https://*.vercel.app');
   });
 
+  it('parses exact TRUSTED_ORIGINS and normalizes a trailing slash', () => {
+    expect(loadConfig(validEnv).TRUSTED_ORIGINS).toEqual([]);
+    expect(
+      loadConfig({
+        ...validEnv,
+        TRUSTED_ORIGINS: 'https://app.example.com, http://localhost:5173',
+      }).TRUSTED_ORIGINS,
+    ).toEqual(['https://app.example.com', 'http://localhost:5173']);
+    expect(
+      loadConfig({ ...validEnv, TRUSTED_ORIGINS: 'https://app.example.com/' }).TRUSTED_ORIGINS,
+    ).toEqual(['https://app.example.com']);
+  });
+
+  it('rejects wildcard, path, and malformed TRUSTED_ORIGINS values', () => {
+    for (const value of [
+      'https://*.example.com',
+      'https://app.example.com/login',
+      'https://app.example.com?next=1',
+      'https://user:pass@app.example.com',
+      'ftp://app.example.com',
+      'app.example.com',
+      ' https://app.example.com, ',
+    ]) {
+      expect(() => loadConfig({ ...validEnv, TRUSTED_ORIGINS: value })).toThrow(ConfigError);
+    }
+  });
+
+  it('parses TRUST_PROXY as false, a hop count, or an IP/CIDR list', () => {
+    expect(loadConfig(validEnv).TRUST_PROXY).toBe(false);
+    expect(loadConfig({ ...validEnv, TRUST_PROXY: '' }).TRUST_PROXY).toBe(false);
+    expect(loadConfig({ ...validEnv, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+    expect(loadConfig({ ...validEnv, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+    expect(
+      loadConfig({ ...validEnv, TRUST_PROXY: '127.0.0.1, 10.0.0.0/8, ::1' }).TRUST_PROXY,
+    ).toEqual(['127.0.0.1', '10.0.0.0/8', '::1']);
+  });
+
+  it('rejects TRUST_PROXY=true and malformed values', () => {
+    for (const value of [
+      'true',
+      'TRUE',
+      'yes',
+      '0',
+      '-1',
+      '1.5',
+      'loopback',
+      '10.0.0.1/33',
+      '::1/129',
+      '10.0.0.1,',
+    ]) {
+      expect(() => loadConfig({ ...validEnv, TRUST_PROXY: value })).toThrow(ConfigError);
+    }
+  });
+
   it('requires a Resend API key when Resend is selected', () => {
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend' })).toThrow(ConfigError);
     expect(() => loadConfig({ ...validEnv, EMAIL_PROVIDER: 'resend', RESEND_API_KEY: '' })).toThrow(

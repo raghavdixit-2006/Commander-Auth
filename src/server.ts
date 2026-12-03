@@ -9,7 +9,7 @@ import { createNotificationReadModel } from './modules/notification/index.js';
 import { createOtpModule } from './modules/otp/index.js';
 import { createProjectsModule } from './modules/projects/index.js';
 import { createUsageModule } from './modules/usage/index.js';
-import { loadConfig } from './platform/config.js';
+import { loadConfig, toTrustProxy } from './platform/config.js';
 import { parseAllowedOrigins, registerCors } from './platform/cors.js';
 import { loadDashboardAssets, registerDashboard } from './platform/dashboard.js';
 import { createDatabase } from './platform/db.js';
@@ -58,6 +58,7 @@ async function main(): Promise<void> {
     projects: {
       createDefault: (clientId) => projects.service.createDefault(clientId),
     },
+    trustedOrigins: config.TRUSTED_ORIGINS,
     onError: (error, context) =>
       logger.error({ err: error, context }, 'accounts side effect failed'),
   });
@@ -95,13 +96,14 @@ async function main(): Promise<void> {
       readSessionToken: accounts.readSessionToken,
     },
     projectExists: (clientId, projectId) => projects.service.exists(clientId, projectId),
+    trustedOrigins: config.TRUSTED_ORIGINS,
     onError: (error, context) => logger.error({ err: error, context }, 'auth side effect failed'),
   });
 
   const app = Fastify({
     loggerInstance: logger,
     genReqId: () => randomUUID(),
-    trustProxy: true,
+    trustProxy: toTrustProxy(config.TRUST_PROXY),
     bodyLimit: config.BODY_LIMIT_BYTES,
     requestTimeout: config.REQUEST_TIMEOUT_MS,
     // Fastify strips unknown body fields by default, which would turn a typo
