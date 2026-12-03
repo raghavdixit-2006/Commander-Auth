@@ -3,7 +3,7 @@ name: Sync package branches
 on:
   push:
     branches:
-      - master
+      - main
     paths:
       - 'backend/**'
       - 'frontend/**'

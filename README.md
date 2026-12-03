@@ -12,7 +12,7 @@ in sync:
 | `backend/` | REST API, delivery worker, migrations, retention and ops jobs          |
 | `frontend/` | Marketing site, tenant console, user guide, and a small proxy server  |
 | `scripts/` | Branch sync scripts for the generated package branches                 |
-| `.github/` | Per-package CI and the master → package branch sync workflow           |
+| `.github/` | Per-package CI and the main → package branch sync workflow             |
 
 Each package has its own `package.json`, lockfile, TypeScript config, Biome
 config, and tests. There is no root package and no pnpm workspace. Build and
@@ -32,11 +32,11 @@ problem+json `404`.
 
 ## Branches
 
-`master` is the only source of truth. Do all work there.
+`main` is the only source of truth. Do all work there.
 
 The `backend` and `frontend` branches are generated. They exist so a host such
 as Botkeep can build one package from a branch whose root is that package. They
-come from `master` through `git subtree split`:
+come from `main` through `git subtree split`:
 
 ```powershell
 ./scripts/sync-branches.ps1          # update the local backend and frontend branches
@@ -44,7 +44,7 @@ come from `master` through `git subtree split`:
 ```
 
 The bash twin is `scripts/sync-branches.sh`. CI runs it on every push to
-`master` that touches either package.
+`main` that touches either package.
 
 Never commit to `backend` or `frontend` directly. The next sync would drop the
 commit. Neither script force-pushes: if a split is not a fast-forward of the

@@ -51,19 +51,19 @@ package root, so the project root is `/`.
 | `worker`   | `backend`  | `/`          |
 | `frontend` | `frontend` | `/`          |
 
-These branches are built from `master` by `scripts/sync-branches.ps1` or the CI
+These branches are built from `main` by `scripts/sync-branches.ps1` or the CI
 workflow. Do not commit to them. Wait for the sync workflow to finish after a
-push to `master`, or run the script and push it yourself.
+push to `main`, or run the script and push it yourself.
 
-### Option B — `master`, package folder as project root
+### Option B — `main`, package folder as project root
 
-Use `master` and set the project root to the package folder.
+Use `main` and set the project root to the package folder.
 
 | Workload   | Branch   | Project root |
 | ---------- | -------- | ------------ |
-| `api`      | `master` | `backend/`   |
-| `worker`   | `master` | `backend/`   |
-| `frontend` | `master` | `frontend/`  |
+| `api`      | `main`   | `backend/`   |
+| `worker`   | `main`   | `backend/`   |
+| `frontend` | `main`   | `frontend/`  |
 
 This avoids waiting for a branch sync, but each workload still builds only its
 own package.
@@ -310,7 +310,7 @@ Botkeep proxy. If every request shows the proxy address, `TRUST_PROXY` is wrong.
 
 ## Notes
 
-- Do not commit to `backend` or `frontend`. They are generated from `master`.
+- Do not commit to `backend` or `frontend`. They are generated from `main`.
 - The branch sync workflow needs repository permission to write contents:
   **Settings → Actions → General → Workflow permissions → Read and write**.
 - The API must be reachable by your integrators over HTTPS. The worker must not
