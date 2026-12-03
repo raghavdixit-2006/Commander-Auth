@@ -1,17 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router';
-import { BrandMark } from '../shared/BrandMark.js';
-import '../shared/placeholder.css';
+import { App } from './App.js';
+import './site.css';
 
-function Placeholder({ heading }: { heading: string }) {
-  return (
-    <main className="placeholder">
-      <BrandMark className="brand-mark" />
-      <h1>{heading}</h1>
-    </main>
-  );
-}
+document.documentElement.classList.add('js');
 
 const root = document.getElementById('root');
 
@@ -21,13 +13,6 @@ if (root === null) {
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Placeholder heading="Commander Auth" />} />
-        <Route path="/login" element={<Placeholder heading="Sign in" />} />
-        <Route path="/signup" element={<Placeholder heading="Create your account" />} />
-        <Route path="*" element={<Placeholder heading="Page not found" />} />
-      </Routes>
-    </BrowserRouter>
+    <App />
   </StrictMode>,
 );
