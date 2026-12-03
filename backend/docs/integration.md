@@ -16,15 +16,20 @@ Every recipe does the same four things:
 
 The API key must stay on the server. Never ship it to a browser or a mobile app.
 
+Your server calls the **backend** public URL. People use the **frontend** URL
+for the site, console, and guide; the frontend proxies `/v1` to the backend.
+The two hosts can differ. A key created in the console works against the backend
+URL.
+
 ## Before you start
 
 You need:
 
-| Thing                    | Where to get it                                                               |
-| ------------------------ | ----------------------------------------------------------------------------- |
-| API host                 | Your Commander Auth URL, for example `https://commander-auth-api.botkeep.app` |
-| API key                  | Console → **API keys** → **Create key**. Use `otp:write` and `otp:read`       |
-| Node 18+ or Python 3.10+ | The recipes use the built-in HTTP client                                      |
+| Thing                    | Where to get it                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| API host                 | Your Commander Auth API URL, for example `https://commander-auth-api.botkeep.app` |
+| API key                  | Console → **API keys** → **Create key**. Use `otp:write` and `otp:read`           |
+| Node 18+ or Python 3.10+ | The recipes use the built-in HTTP client                                          |
 
 Set two environment variables on the server:
 
@@ -824,6 +829,8 @@ provider accepted the message. `DEAD` means every retry failed; read
 
 ## Related pages
 
-- The frontend package's user guide — the console and API walkthrough.
-- `docs/architecture.md` — how the modules and the delivery pipeline fit.
-- `docs/deployment.md` — configuration and the production runbook.
+- [Frontend user guide](../../frontend/src/content/user-guide.md) — the console
+  and API walkthrough.
+- [Architecture](architecture.md) — how the modules and the delivery pipeline fit.
+- [Deployment](deployment.md) — configuration and the production runbook.
+- [Deploy on Botkeep](deployment-botkeep.md) — the three-workload setup.

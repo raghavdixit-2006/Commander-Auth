@@ -24,7 +24,12 @@ Your API key stays on your server. The browser and the mobile app never see it.
 
 ### Step 1. Create your account
 
-Open `/signup` on the API host, for example `http://127.0.0.1:8080/signup`.
+Open `/signup` on the **frontend** host. In local development that is
+`http://localhost:5173/signup`. In production it is the site URL, for example
+`https://app.example.com/signup`.
+
+The console and sign-up run on the frontend. Your server calls the **API** host
+in step 4; the two hosts can differ.
 
 Enter your name, organization name, email, and a password of at least 10
 characters. Click **Create account**.
@@ -32,7 +37,8 @@ characters. Click **Create account**.
 The server creates your user, your organization, a starter project called
 **Default**, and a 30-day session.
 
-Public sign-up can be turned off with `CONSOLE_SIGNUP_ENABLED=false`.
+Public sign-up can be turned off with `CONSOLE_SIGNUP_ENABLED=false` on the API
+deployment.
 
 ### Step 2. Create a project
 
@@ -69,10 +75,11 @@ app, or a public repository.
 
 ```
 CAUTH_API_KEY=cauth_live_...
-CAUTH_API_URL=https://your-commander-auth-host
+CAUTH_API_URL=https://your-api-host
 ```
 
-For local development the URL is `http://127.0.0.1:8080`.
+`CAUTH_API_URL` is the **API** host, not the console or site URL. For local
+development the API is `http://127.0.0.1:8080`.
 
 ### Step 5. Send a code
 
@@ -319,8 +326,8 @@ Follow my project's existing framework, folder layout, validation, and error sty
 
 ### Base URL and headers
 
-The base URL is your API host, for example `https://api.example.com` or
-`http://127.0.0.1:8080` locally.
+The base URL is your **API** host, for example `https://api.example.com` or
+`http://127.0.0.1:8080` locally. It is not the site or console URL.
 
 Send one of these headers on every request:
 
@@ -438,8 +445,8 @@ Use one key per signup attempt, such as `signup-<userId>-<attemptId>`.
 
 ### Try it in Postman
 
-The repository includes an importable collection at
-`docs/postman/commander-auth.postman_collection.json`.
+The backend package includes an importable collection at
+`backend/docs/postman/commander-auth.postman_collection.json`.
 
 1. Import the file in Postman.
 2. Set `apiKey` and `email` in the collection variables.
@@ -453,8 +460,9 @@ Mailpit must be running at `http://localhost:8025`.
 
 ### Account and sign-in
 
-Sign in at `/login` or `/dashboard/`. The session is an httpOnly cookie named
-`cauth_session`. JavaScript cannot read it, and it lasts 30 days by default.
+Sign in at `/login` on the **frontend** host. The console itself is
+`/dashboard/`. The session is an httpOnly cookie named `cauth_session`.
+JavaScript cannot read it, and it lasts 30 days by default.
 
 If you have an API key, open **Use an API key instead** and paste it. Key
 sessions stay in `sessionStorage` for that tab.
@@ -558,7 +566,7 @@ The next email your organization sends uses the new branding.
 
 ### Operator commands
 
-Create an organization and a key from a shell:
+Create an organization and a key from a shell in the backend package:
 
 ```powershell
 pnpm create-client -- --email you@company.com --company "Your Company"
@@ -610,21 +618,21 @@ Every error is an RFC 9457 problem document:
 Branch on `code`, not on `title` or `detail`. Quote `requestId` when you ask for
 help.
 
-| Status | Code                      | Meaning                                      | What to do                        |
-| ------ | ------------------------- | -------------------------------------------- | --------------------------------- |
-| 400    | `VALIDATION_ERROR`        | A field is missing or malformed.             | Read `errors[]`.                  |
-| 400    | `INVALID_IDEMPOTENCY_KEY` | The key has a bad format.                    | Use `A–Z a–z 0–9 . _ : -`.        |
-| 401    | `UNAUTHORIZED`            | No valid key or session.                     | Send a key, or sign in again.     |
-| 401    | `INVALID_CODE`            | The user typed the wrong code.               | Show the message with tries left. |
-| 403    | `INSUFFICIENT_SCOPE`      | The key lacks a scope this route needs.      | Use a key with that scope.        |
-| 403    | `CLIENT_SUSPENDED`        | The organization is suspended.               | Contact the operator.             |
-| 403    | `INVALID_ORIGIN`          | A cookie request came from another origin.   | Use the console on the API host.  |
-| 404    | `VERIFICATION_NOT_FOUND`  | No such verification for this organization.  | Check the id.                     |
-| 409    | `VERIFICATION_NOT_ACTIVE` | The code is already verified or invalidated. | Start a new verification.         |
-| 409    | `IDEMPOTENCY_KEY_REUSED`  | Same key, different body.                    | Use a new key.                    |
-| 410    | `VERIFICATION_EXPIRED`    | The 5-minute window closed.                  | Generate a new code.              |
-| 429    | `RATE_LIMITED`            | A limit was hit.                             | Wait for `retry-after` seconds.   |
-| 429    | `TOO_MANY_ATTEMPTS`       | The user used every try.                     | Generate a new verification.      |
+| Status | Code                      | Meaning                                      | What to do                                    |
+| ------ | ------------------------- | -------------------------------------------- | --------------------------------------------- |
+| 400    | `VALIDATION_ERROR`        | A field is missing or malformed.             | Read `errors[]`.                              |
+| 400    | `INVALID_IDEMPOTENCY_KEY` | The key has a bad format.                    | Use `A–Z a–z 0–9 . _ : -`.                    |
+| 401    | `UNAUTHORIZED`            | No valid key or session.                     | Send a key, or sign in again.                 |
+| 401    | `INVALID_CODE`            | The user typed the wrong code.               | Show the message with tries left.             |
+| 403    | `INSUFFICIENT_SCOPE`      | The key lacks a scope this route needs.      | Use a key with that scope.                    |
+| 403    | `CLIENT_SUSPENDED`        | The organization is suspended.               | Contact the operator.                         |
+| 403    | `INVALID_ORIGIN`          | A cookie request came from another origin.   | Add the frontend origin to `TRUSTED_ORIGINS`. |
+| 404    | `VERIFICATION_NOT_FOUND`  | No such verification for this organization.  | Check the id.                                 |
+| 409    | `VERIFICATION_NOT_ACTIVE` | The code is already verified or invalidated. | Start a new verification.                     |
+| 409    | `IDEMPOTENCY_KEY_REUSED`  | Same key, different body.                    | Use a new key.                                |
+| 410    | `VERIFICATION_EXPIRED`    | The 5-minute window closed.                  | Generate a new code.                          |
+| 429    | `RATE_LIMITED`            | A limit was hit.                             | Wait for `retry-after` seconds.               |
+| 429    | `TOO_MANY_ATTEMPTS`       | The user used every try.                     | Generate a new verification.                  |
 
 ## Safety rules
 
@@ -640,9 +648,9 @@ help.
    person in to every organization they belong to.
 
 The console is the one exception to rule 1: a person pastes their own key into
-their own browser tab, and it stays in `sessionStorage`. Cookie requests are
-checked against the API host. A request from another origin gets
-`403 INVALID_ORIGIN`.
+their own browser tab, and it stays in `sessionStorage`. Cookie requests check
+the browser origin against the backend's `TRUSTED_ORIGINS`. A request from an
+origin that is not listed gets `403 INVALID_ORIGIN`.
 
 ## Troubleshooting
 
@@ -651,11 +659,14 @@ The key is wrong, revoked, expired, or was made with a different
 `API_KEY_PEPPER`. Create a new one.
 
 **"Sign in to the console to continue."**
-There is no session cookie, or it expired. Sign in at `/login`.
+There is no session cookie, or it expired. Sign in at `/login` on the frontend
+host.
 
 **"This request came from an untrusted origin."**
-The console is on a different host than the API. Open the console at
-`https://<api-host>/dashboard/`, or sign in with an API key.
+The frontend origin is not in the backend's `TRUSTED_ORIGINS`. Add the exact
+origin (scheme, host, and port; no trailing slash) to the API environment and
+restart the API. The API does not serve the console, so opening the console on
+the API host will not help.
 
 **"A user with this email already exists."**
 Sign in instead. There is no password reset flow yet.
@@ -684,7 +695,13 @@ the worker.
 
 ## Where to go next
 
-- `/docs` — interactive API reference with request and response schemas.
-- `docs/integration.md` — framework recipes for Express, Next.js, and FastAPI.
-- `docs/architecture.md` — how the modules and the delivery pipeline fit.
-- `docs/deployment.md` — configuration, migrations, and the runbook.
+- `/docs` — interactive API reference with request and response schemas, proxied
+  through the frontend.
+- The backend package's `docs/integration.md` — framework recipes for Express,
+  Next.js, and FastAPI.
+- The backend package's `docs/architecture.md` — how the modules and the
+  delivery pipeline fit.
+- The backend package's `docs/deployment-botkeep.md` — the three-workload
+  production setup.
+- The backend package's `docs/deployment.md` — configuration, migrations, and
+  the runbook.

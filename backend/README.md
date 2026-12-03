@@ -3,9 +3,15 @@
 Multi-tenant email OTP-as-a-Service. Third-party companies integrate over REST to
 send and verify one-time codes for their own users.
 
+This package is the API and delivery-worker half of the Commander Auth
+repository. The site, console, and guide live in
+[`../frontend`](../frontend). See the [root README](../README.md) for the branch
+model and the three-terminal local setup.
+
 - [Integration recipes](docs/integration.md) — copy-paste OTP code for Express, Next.js, and FastAPI
 - [Architecture](docs/architecture.md) — modules, data ownership, delivery pipeline
 - [Deployment](docs/deployment.md) — configuration, migrations, email providers, runbook
+- [Botkeep deployment](docs/deployment-botkeep.md) — three workloads, environment, verification
 - Interactive API documentation is served at `/docs` (spec at `/docs/json`).
 
 ## Architecture
@@ -81,6 +87,16 @@ pnpm worker     # delivery worker in a second terminal
 
 Copy `.env.example` to `.env` and adjust as needed. `.env` is gitignored.
 
+To use the React frontend during development, also add the Vite origin to the
+same `.env`:
+
+```dotenv
+TRUSTED_ORIGINS=http://localhost:5173
+```
+
+Restart the API after changing it. See the [root README](../README.md) for the
+three-terminal setup.
+
 ## Demo app
 
 `demo/` holds a small browser page for the full flow: enter an email, read the
@@ -99,15 +115,41 @@ See [demo/README.md](demo/README.md) for details.
 
 ## Frontend
 
-The tenant console and marketing site live in a separate React/Vite package.
-The API only serves `/v1`, `/docs`, health, and metrics routes; it does not ship
-static UI.
+The tenant console and marketing site live in a separate React/Vite package,
+[`../frontend`](../frontend). The API only serves `/v1`, `/docs`, health, and
+metrics routes; it does not ship static UI.
 
-When a frontend proxy fronts the API, set `TRUSTED_ORIGINS` to that proxy's
-exact origin(s) so cookie-authenticated writes pass the CSRF check, and set
+When the frontend proxy fronts the API, set `TRUSTED_ORIGINS` to the frontend's
+exact public origin so cookie-authenticated writes pass the CSRF check, and set
 `TRUST_PROXY` to the proxy hop count or its IPs/CIDRs so rate limits use the
-real client IP. `TRUST_PROXY=true` is rejected; see
-[Deployment](docs/deployment.md#server-and-hardening).
+real client IP. `TRUST_PROXY=true` is rejected. Normally
+`CORS_ALLOWED_ORIGINS` stays unset: the browser calls the frontend origin and
+the frontend proxies `/v1` server-side.
+
+See [Deployment](docs/deployment.md#server-and-hardening) for the variables and
+[Botkeep deployment](docs/deployment-botkeep.md) for the three-workload setup.
+
+## Environment
+
+All variables are read at startup. The full table with defaults is in
+[Deployment](docs/deployment.md#configuration). Names only:
+
+| Group              | Variables                                                                                                                                                                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Process            | `NODE_ENV`, `HOST`, `PORT`, `SERVER_PORT`, `LOG_LEVEL`, `LOG_PRETTY`                                                                                                                                                                                       |
+| Database and cache | `DATABASE_URL`, `DATABASE_POOL_MAX`, `DATABASE_CONNECT_TIMEOUT_MS`, `REDIS_URL`                                                                                                                                                                            |
+| HTTP               | `BODY_LIMIT_BYTES`, `REQUEST_TIMEOUT_MS`, `OPENAPI_ENABLED`, `CORS_ALLOWED_ORIGINS`, `TRUSTED_ORIGINS`, `TRUST_PROXY`                                                                                                                                      |
+| Secrets            | `API_KEY_PEPPER`, `API_KEY_PEPPER_VERSION`, `OTP_HMAC_SECRET`, `OTP_HMAC_SECRET_VERSION`, `OTP_ENCRYPTION_KEY`                                                                                                                                             |
+| OTP                | `OTP_TTL_SECONDS`, `OTP_MAX_ATTEMPTS`, `OTP_RESEND_COOLDOWN_SECONDS`, `OTP_MAX_RESENDS`, `OTP_RATE_LIMIT_CLIENT_PER_MINUTE`, `OTP_RATE_LIMIT_EMAIL_PER_HOUR`, `OTP_RATE_LIMIT_IP_PER_MINUTE`, `IDEMPOTENCY_TTL_SECONDS`                                    |
+| Email              | `EMAIL_PROVIDER`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `MAILPIT_API_URL`, `RESEND_API_KEY`, `BREVO_API_KEY`, `EMAIL_MAX_ATTEMPTS`, `EMAIL_RETRY_BASE_SECONDS`, `EMAIL_RETRY_MAX_SECONDS`                                                                       |
+| Worker             | `WORKER_POLL_INTERVAL_MS`, `WORKER_BATCH_SIZE`, `OUTBOX_MAX_ATTEMPTS`, `OUTBOX_LEASE_SECONDS`, `EMAIL_LEASE_SECONDS`, `WORKER_HEARTBEAT_SECONDS`, `WORKER_METRICS_PORT`                                                                                    |
+| Ops and retention  | `OPS_HEARTBEAT_STALE_SECONDS`, `OPS_BACKLOG_WARN_SECONDS`, `RETENTION_ENABLED`, `RETENTION_INTERVAL_HOURS`, `RETENTION_INITIAL_DELAY_SECONDS`, `RETENTION_USAGE_DAYS`, `RETENTION_DELIVERIES_DAYS`, `RETENTION_VERIFICATIONS_DAYS`, `RETENTION_BATCH_SIZE` |
+| Metrics            | `METRICS_ENABLED`, `METRICS_TOKEN`                                                                                                                                                                                                                         |
+| Console sessions   | `CONSOLE_SIGNUP_ENABLED`, `SESSION_TTL_DAYS`, `SESSION_COOKIE_SECURE`                                                                                                                                                                                      |
+
+`API_KEY_PEPPER`, `OTP_HMAC_SECRET`, and `OTP_ENCRYPTION_KEY` must be set before
+the first start. `.env.example` shows how to generate each value. Never commit a
+real secret.
 
 ## Commands
 
