@@ -31,6 +31,8 @@ export interface CreateAuthModuleOptions {
   session?: SessionCredentials;
   /** Confirms a project belongs to the caller before a key is attached to it. */
   projectExists?: (clientId: string, projectId: string) => Promise<boolean>;
+  /** Exact browser origins allowed to send session-authenticated writes. */
+  trustedOrigins?: readonly string[];
   onError?: (error: unknown, context: string) => void;
   now?: () => Date;
 }
@@ -60,7 +62,7 @@ export function createAuthModule(options: CreateAuthModuleOptions): AuthModule {
 
   return {
     service,
-    authenticate: createAuthenticator(service, options.session),
+    authenticate: createAuthenticator(service, options.session, options.trustedOrigins ?? []),
     registerRoutes(app, deps) {
       registerAuthRoutes(app, {
         authenticate: deps.authenticate,

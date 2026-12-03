@@ -26,6 +26,8 @@ export interface CreateAccountsModuleOptions {
   signupEnabled: boolean;
   organizations: AccountsServiceOptions['organizations'];
   projects: AccountsServiceOptions['projects'];
+  /** Exact browser origins allowed to send cookie-authenticated writes. */
+  trustedOrigins?: readonly string[];
   /** Used for login and sign-up rate limits. Omit in tests. */
   redis?: Redis;
   rateLimit?: AccountsServiceOptions['rateLimit'];
@@ -93,7 +95,7 @@ export function createAccountsModule(options: CreateAccountsModuleOptions): Acco
       throw unauthorizedSession();
     }
 
-    assertTrustedOrigin(request);
+    assertTrustedOrigin(request, options.trustedOrigins ?? []);
 
     request.session = session;
     request.client = {

@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 /**
@@ -9,6 +10,61 @@ const optionalString = z.preprocess(
   (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
   z.string().min(1).optional(),
 );
+
+/**
+ * Parses one exact browser origin. A configured value must be an http(s) URL
+ * whose serialized origin is the whole value: paths, queries, fragments,
+ * credentials, and wildcard hosts are all rejected. A trailing slash is
+ * accepted because `URL.origin` strips it.
+ */
+function exactHttpOrigin(value: string): string | null {
+  if (value.length === 0 || value.includes('*')) {
+    return null;
+  }
+
+  let url: URL;
+
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return null;
+  }
+
+  if (url.username !== '' || url.password !== '') {
+    return null;
+  }
+
+  if (url.pathname !== '/' || url.search !== '' || url.hash !== '') {
+    return null;
+  }
+
+  return url.origin;
+}
+
+/** Accepts a bare IP or an IP/CIDR pair, with a prefix in range. */
+function isIpOrCidr(value: string): boolean {
+  const slash = value.indexOf('/');
+
+  if (slash === -1) {
+    return isIP(value) !== 0;
+  }
+
+  const address = value.slice(0, slash);
+  const prefixText = value.slice(slash + 1);
+  const family = isIP(address);
+
+  if (family === 0 || !/^\d{1,3}$/.test(prefixText)) {
+    return false;
+  }
+
+  const prefix = Number(prefixText);
+
+  return family === 4 ? prefix <= 32 : prefix <= 128;
+}
 
 const envSchema = z
   .object({
@@ -52,6 +108,83 @@ const envSchema = z
     // Supports an exact origin (https://app.example.com) or a subdomain
     // wildcard (https://*.vercel.app). Empty keeps the API same-origin only.
     CORS_ALLOWED_ORIGINS: optionalString,
+    // Exact browser origins allowed to send cookie-authenticated writes when
+    // a frontend proxy fronts the API. Deliberately stricter than CORS: a
+    // wildcard would make the CSRF check meaningless. Empty keeps same-host
+    // Origin checks only.
+    TRUSTED_ORIGINS: z
+      .string()
+      .optional()
+      .transform((value, ctx): string[] => {
+        if (value === undefined || value.trim() === '') {
+          return [];
+        }
+
+        const origins: string[] = [];
+
+        for (const raw of value.split(',')) {
+          const entry = raw.trim();
+          const origin = exactHttpOrigin(entry);
+
+          if (origin === null) {
+            ctx.addIssue({
+              code: 'custom',
+              message: `TRUSTED_ORIGINS entry "${entry}" must be an exact http(s) origin with no path, query, credentials, or wildcard`,
+            });
+            continue;
+          }
+
+          if (!origins.includes(origin)) {
+            origins.push(origin);
+          }
+        }
+
+        return origins;
+      }),
+    // How many reverse proxies sit in front of the API. Unset or `false`
+    // trusts nothing; a positive integer counts hops; a comma-separated list
+    // names proxy IPs/CIDRs. `true` is rejected on purpose: trusting every
+    // upstream lets a client spoof X-Forwarded-For and dodge IP rate limits.
+    TRUST_PROXY: z
+      .string()
+      .optional()
+      .transform((value, ctx): false | number | string[] => {
+        if (value === undefined || value.trim() === '') {
+          return false;
+        }
+
+        const raw = value.trim();
+
+        if (raw.toLowerCase() === 'false') {
+          return false;
+        }
+
+        if (/^[1-9]\d*$/.test(raw)) {
+          return Number(raw);
+        }
+
+        if (raw.toLowerCase() === 'true') {
+          ctx.addIssue({
+            code: 'custom',
+            message:
+              'TRUST_PROXY must be false, a positive hop count, or a comma-separated list of IPs/CIDRs',
+          });
+          return false;
+        }
+
+        const proxies = raw.split(',').map((entry) => entry.trim());
+
+        if (proxies.every(isIpOrCidr)) {
+          return proxies;
+        }
+
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            'TRUST_PROXY must be false, a positive hop count, or a comma-separated list of IPs/CIDRs',
+        });
+        return false;
+      }),
 
     // Console accounts. A session is an httpOnly cookie; its TTL is absolute.
     SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
@@ -151,6 +284,24 @@ const envSchema = z
   });
 
 export type AppConfig = z.infer<typeof envSchema>;
+
+/**
+ * Maps the parsed `TRUST_PROXY` setting to the shape Fastify expects.
+ *
+ * This Fastify version treats a numeric trust value as "trust nothing", so a
+ * hop count becomes the equivalent predicate: the socket peer is hop 0, and
+ * the first `hops` addresses in the chain are trusted. That keeps a direct
+ * client from claiming extra hops.
+ */
+export function toTrustProxy(
+  setting: AppConfig['TRUST_PROXY'],
+): false | string[] | ((address: string, hop: number) => boolean) {
+  if (typeof setting !== 'number') {
+    return setting;
+  }
+
+  return (_address, hop) => hop < setting;
+}
 
 export class ConfigError extends Error {
   readonly issues: string[];
