@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Sign in — Commander Auth</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23070909'/%3E%3Cg transform='translate(-0.703 0.692) scale(0.032432)' fill='none' stroke='%23f5f8f8' stroke-width='26' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M380 340C410 180 620 150 710 290C740 340 750 400 745 450C780 410 845 400 845 445C845 500 780 555 720 570C700 680 620 765 530 780C545 735 515 715 480 730C430 755 360 795 290 780C365 730 385 670 305 655C255 645 215 660 185 680C205 605 260 575 315 555C360 535 360 495 300 485C250 475 230 455 260 430C305 395 365 400 380 340Z'/%3E%3Cellipse cx='535' cy='375' rx='28' ry='42' transform='rotate(-10 535 375)' fill='%23f5f8f8' stroke='none'/%3E%3Cellipse cx='672' cy='352' rx='26' ry='38' transform='rotate(-10 672 352)' fill='%23f5f8f8' stroke='none'/%3E%3Cpath d='M580 412C605 422 632 414 652 396C656 418 636 440 610 440C588 440 575 425 580 412Z' fill='%23f5f8f8' stroke='none'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/site.css" />
+    <script src="/site-config.js"></script>
+    <script type="module" src="/site.js"></script>
+  </head>
+  <body data-page="login">
+    <div class="auth-page">
+      <aside class="auth-aside">
+        <a class="brand" href="/" aria-label="Commander Auth home">
+          <svg class="brand-mark" viewBox="145 102 740 740" aria-hidden="true" focusable="false">
+            <path
+              d="M 380 340C 410 180 620 150 710 290C 740 340 750 400 745 450C 780 410 845 400 845 445C 845 500 780 555 720 570C 700 680 620 765 530 780C 545 735 515 715 480 730C 430 755 360 795 290 780C 365 730 385 670 305 655C 255 645 215 660 185 680C 205 605 260 575 315 555C 360 535 360 495 300 485C 250 475 230 455 260 430C 305 395 365 400 380 340 Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="26"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <ellipse cx="535" cy="375" rx="28" ry="42" transform="rotate(-10 535 375)" fill="currentColor" />
+            <ellipse cx="672" cy="352" rx="26" ry="38" transform="rotate(-10 672 352)" fill="currentColor" />
+            <path
+              d="M 580 412C 605 422 632 414 652 396C 656 418 636 440 610 440C 588 440 575 425 580 412 Z"
+              fill="currentColor"
+            />
+          </svg>
+          <span class="brand-name">Commander Auth</span>
+        </a>
+
+        <div class="auth-pitch">
+          <p class="kicker kicker--light">Tenant console</p>
+          <h1>Every code,<br />every delivery.</h1>
+          <p>
+            Sign in to manage projects, issue keys, and follow each message from the queue to the
+            inbox.
+          </p>
+          <ul class="auth-points">
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 12 5 5L20 7" />
+              </svg>
+              Switch organizations without signing out.
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 12 5 5L20 7" />
+              </svg>
+              Watch verifications and retries as they happen.
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 12 5 5L20 7" />
+              </svg>
+              Revoke a key the moment it leaks.
+            </li>
+          </ul>
+        </div>
+
+        <p class="auth-aside-foot">Self-hosted email OTP as a service</p>
+      </aside>
+
+      <main class="auth-main">
+        <div class="auth-card">
+          <div class="auth-mobile-brand">
+            <a class="brand" href="/" aria-label="Commander Auth home">
+              <svg class="brand-mark" viewBox="145 102 740 740" aria-hidden="true" focusable="false">
+                <path
+                  d="M 380 340C 410 180 620 150 710 290C 740 340 750 400 745 450C 780 410 845 400 845 445C 845 500 780 555 720 570C 700 680 620 765 530 780C 545 735 515 715 480 730C 430 755 360 795 290 780C 365 730 385 670 305 655C 255 645 215 660 185 680C 205 605 260 575 315 555C 360 535 360 495 300 485C 250 475 230 455 260 430C 305 395 365 400 380 340 Z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="26"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <ellipse cx="535" cy="375" rx="28" ry="42" transform="rotate(-10 535 375)" fill="currentColor" />
+                <ellipse cx="672" cy="352" rx="26" ry="38" transform="rotate(-10 672 352)" fill="currentColor" />
+                <path
+                  d="M 580 412C 605 422 632 414 652 396C 656 418 636 440 610 440C 588 440 575 425 580 412 Z"
+                  fill="currentColor"
+                />
+              </svg>
+              <span class="brand-name">Commander Auth</span>
+            </a>
+          </div>
+
+          <p class="kicker">Welcome back</p>
+          <h1>Sign in</h1>
+          <p class="auth-sub">Use the email and password you signed up with.</p>
+
+          <form class="auth-form" id="loginForm" novalidate>
+            <div class="field">
+              <label for="email">Email</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autocomplete="email"
+                maxlength="254"
+                placeholder="ada@example.com"
+                required
+              />
+            </div>
+
+            <div class="field">
+              <label for="password">Password</label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                maxlength="200"
+                required
+              />
+            </div>
+
+            <p class="form-error" id="formError" role="alert" hidden></p>
+
+            <button type="submit" class="button button--dark button--wide" id="submit">
+              Sign in
+            </button>
+          </form>
+
+          <p class="auth-switch">New here? <a href="/signup">Create an account</a></p>
+          <p class="auth-key-link">
+            Have a tenant API key? <a href="/dashboard/">Use the key console</a>
+          </p>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

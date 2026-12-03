@@ -1,0 +1,244 @@
+{
+  "info": {
+    "name": "Commander Auth local",
+    "description": "Send and verify an email OTP against a local Commander Auth instance.\n\nBefore you start:\n1. Run `docker compose up -d`.\n2. Run `pnpm dev` in one terminal and `pnpm worker` in another.\n3. Create a key with `pnpm create-api-key -- --email admin@acme.test --label \"postman\"`.\n\nSet the collection variables `apiKey` and `email`, then run the requests in order:\nGenerate OTP -> Get latest code (Mailpit) -> Verify OTP.\n\nThe Mailpit request copies the six-digit code into the `code` variable, so you do not have to paste it by hand.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{apiKey}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "apiKey",
+      "value": ""
+    },
+    {
+      "key": "email",
+      "value": "you@example.com"
+    },
+    {
+      "key": "verificationId",
+      "value": ""
+    },
+    {
+      "key": "code",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Generate OTP",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "",
+              "pm.test('returns 201 Created', () => pm.response.to.have.status(201));",
+              "pm.test('returns a verification id', () => pm.expect(body.id).to.be.a('string'));",
+              "pm.test('starts as PENDING', () => pm.expect(body.status).to.eql('PENDING'));",
+              "",
+              "pm.collectionVariables.set('verificationId', body.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/otp/generate",
+          "host": ["{{baseUrl}}"],
+          "path": ["v1", "otp", "generate"]
+        },
+        "description": "Creates a code and queues an email. The response never contains the code; it goes only to the recipient."
+      }
+    },
+    {
+      "name": "2. Get latest code (Mailpit)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const data = pm.response.json();",
+              "const target = pm.collectionVariables.get('email');",
+              "const messages = data.messages || [];",
+              "const message = messages.find((item) =>",
+              "  (item.To || []).some((to) => to.Address === target)",
+              ");",
+              "",
+              "pm.test('Mailpit returned a message for this address', () => pm.expect(message).to.be.ok);",
+              "",
+              "if (message) {",
+              "  const code = String(message.Subject || '').slice(0, 6);",
+              "  pm.test('subject starts with a six-digit code', () => pm.expect(code).to.match(/^\\d{6}$/));",
+              "  if (/^\\d{6}$/.test(code)) {",
+              "    pm.collectionVariables.set('code', code);",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8025/api/v1/messages?limit=20",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8025",
+          "path": ["api", "v1", "messages"],
+          "query": [
+            {
+              "key": "limit",
+              "value": "20"
+            }
+          ]
+        },
+        "description": "Reads the newest Mailpit message for the configured email and saves its six-digit code. This request does not use the Commander Auth API."
+      }
+    },
+    {
+      "name": "3. Verify OTP",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "",
+              "pm.test('returns 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('marks the verification VERIFIED', () => pm.expect(body.status).to.eql('VERIFIED'));",
+              "pm.test('reports attempts remaining', () => pm.expect(body.attemptsRemaining).to.be.a('number'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"verificationId\": \"{{verificationId}}\",\n  \"code\": \"{{code}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/otp/verify",
+          "host": ["{{baseUrl}}"],
+          "path": ["v1", "otp", "verify"]
+        },
+        "description": "Checks the code. A wrong code returns 401 INVALID_CODE and the message says how many tries are left."
+      }
+    },
+    {
+      "name": "4. Resend OTP",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "",
+              "pm.test('returns 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('rotates the code and stays PENDING', () => pm.expect(body.status).to.eql('PENDING'));",
+              "",
+              "pm.collectionVariables.set('code', '');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"verificationId\": \"{{verificationId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/otp/resend",
+          "host": ["{{baseUrl}}"],
+          "path": ["v1", "otp", "resend"]
+        },
+        "description": "Creates a new code for the same verification. Run request 2 again to fetch the new code. The default cooldown is 30 seconds."
+      }
+    },
+    {
+      "name": "5. Get verification",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "",
+              "pm.test('returns 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('returns the current status', () => pm.expect(body.status).to.be.a('string'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/otp/verifications/{{verificationId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["v1", "otp", "verifications", "{{verificationId}}"]
+        },
+        "description": "Reads the current state without changing it."
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+allowBuilds:
+  esbuild: true
+  # Optional native acceleration and SSH support pulled in by Testcontainers.
+  # Not needed for local Docker testing; explicitly declined to keep installs
+  # from requiring a C++ toolchain.
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
