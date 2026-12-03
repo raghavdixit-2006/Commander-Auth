@@ -3,6 +3,9 @@ node_modules/
 
 # Build output
 dist/
+backend/dist/
+frontend/dist/
+frontend/dist-server/
 coverage/
 *.tsbuildinfo
 
