@@ -3,11 +3,9 @@
 Multi-tenant email OTP-as-a-Service. Third-party companies integrate over REST to
 send and verify one-time codes for their own users.
 
-- [User guide](docs/user-guide.md) — step-by-step console and API walkthrough (also served in the console at `/dashboard/guide`)
 - [Integration recipes](docs/integration.md) — copy-paste OTP code for Express, Next.js, and FastAPI
 - [Architecture](docs/architecture.md) — modules, data ownership, delivery pipeline
 - [Deployment](docs/deployment.md) — configuration, migrations, email providers, runbook
-- [Split deployment](docs/split-deployment.md) — Vercel console + Botkeep API, CORS, deploy branches
 - Interactive API documentation is served at `/docs` (spec at `/docs/json`).
 
 ## Architecture
@@ -74,7 +72,6 @@ pnpm worker     # delivery worker in a second terminal
 | Service        | Address                            |
 | -------------- | ---------------------------------- |
 | API            | http://localhost:8080              |
-| Tenant console | http://localhost:8080/dashboard/   |
 | API docs       | http://localhost:8080/docs         |
 | API metrics    | http://localhost:8080/metrics      |
 | Worker metrics | http://localhost:9464/metrics      |
@@ -100,30 +97,11 @@ Open http://localhost:3000. The API and worker must already be running.
 `CAUTH_API_URL` defaults to `http://127.0.0.1:8080` and `DEMO_PORT` to `3000`.
 See [demo/README.md](demo/README.md) for details.
 
-## Tenant dashboard
+## Frontend
 
-The API serves a tenant console at http://localhost:8080/dashboard/. Sign in
-with an API key that has `client:read`, `client:write`, `usage:read`,
-`otp:read`, and `keys:manage`. The key is kept in `sessionStorage` and never
-leaves the browser except as the `Authorization` header on API calls.
-
-The console has five pages:
-
-| Page          | What it shows                                                          |
-| ------------- | ---------------------------------------------------------------------- |
-| Overview      | Volume, verification rate, email failures, and a 7/30/90-day chart     |
-| Verifications | Recent OTP challenges, filterable by status, with keyset pagination    |
-| Deliveries    | Provider attempts per verification, with status and last error         |
-| API keys      | List, create, and revoke keys; new keys default to the caller's scopes |
-| Branding      | Display name, HTTPS logo URL, and brand colour with a live preview     |
-
-It is plain HTML, CSS, and JS in `public/dashboard/`, plus a small `config.js`
-that supplies the API origin, loaded into memory at startup. No build step, no
-external fonts or scripts. Set `DASHBOARD_ENABLED=false` to remove the routes.
-
-The console can also run on Vercel while the API runs on Botkeep. That setup
-uses a separate branch for each host and an explicit CORS allowlist; see
-[Split deployment](docs/split-deployment.md).
+The tenant console and marketing site live in a separate React/Vite package.
+The API only serves `/v1`, `/docs`, health, and metrics routes; it does not ship
+static UI.
 
 When a frontend proxy fronts the API, set `TRUSTED_ORIGINS` to that proxy's
 exact origin(s) so cookie-authenticated writes pass the CSRF check, and set
@@ -445,7 +423,7 @@ longer than a year is rejected.
 - [x] Phase 9 — ops: retention jobs, worker heartbeat, heartbeat/backlog check
 - [x] Phase 10 — idempotency: replay-safe generate/resend via `Idempotency-Key`
 - [x] Phase 11 — metrics: Prometheus endpoints for API requests and worker delivery
-- [x] Phase 12 — dashboard: tenant console, usage series, verification/delivery lists, key and branding management
+- [x] Phase 12 — tenant console (now in the separate frontend package)
 
 Post-V1: per-client email templates, load testing, and publishing the OpenAPI
 document as a build artifact.

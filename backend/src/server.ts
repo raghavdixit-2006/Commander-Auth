@@ -11,7 +11,6 @@ import { createProjectsModule } from './modules/projects/index.js';
 import { createUsageModule } from './modules/usage/index.js';
 import { loadConfig, toTrustProxy } from './platform/config.js';
 import { parseAllowedOrigins, registerCors } from './platform/cors.js';
-import { loadDashboardAssets, registerDashboard } from './platform/dashboard.js';
 import { createDatabase } from './platform/db.js';
 import { registerErrorHandlers } from './platform/errors.js';
 import { registerHealthRoutes } from './platform/health.js';
@@ -24,7 +23,6 @@ import {
 import { registerOpenApi } from './platform/openapi.js';
 import { createRedis } from './platform/redis.js';
 import { registerSecurityHeaders } from './platform/security.js';
-import { loadSiteAssets, registerSite } from './platform/site.js';
 
 // Local development convenience. Production supplies real environment
 // variables; missing config still fails loudly in loadConfig().
@@ -135,11 +133,6 @@ async function main(): Promise<void> {
   accounts.registerRoutes(app);
   auth.registerRoutes(app, { authenticate: auth.authenticate });
   notifications.registerRoutes(app, { authenticate: auth.authenticate });
-
-  if (config.DASHBOARD_ENABLED) {
-    registerSite(app, { assets: await loadSiteAssets() });
-    registerDashboard(app, { assets: await loadDashboardAssets() });
-  }
 
   if (metrics) {
     registerMetricsRoute(app, {

@@ -33,7 +33,7 @@ CAUTH_API_URL=https://your-commander-auth-host
 CAUTH_API_KEY=cauth_live_...
 ```
 
-The console guide at `/dashboard/guide` covers account, project, and key
+The user guide in the frontend package covers account, project, and key
 creation step by step. The full API reference is at `/docs`.
 
 ## The wire contract
@@ -569,7 +569,6 @@ export function EmailCodeForm() {
 - Do not prefix them with `NEXT_PUBLIC_`. That would ship them to the browser.
 - Route handlers are server code. A `'use client'` file must never import
   `lib/otp.ts`.
-- If you deploy on Vercel, outbound `fetch` works normally. No extra config.
 
 ## FastAPI (Python)
 
@@ -825,7 +824,6 @@ provider accepted the message. `DEAD` means every retry failed; read
 
 ## Related pages
 
-- `docs/user-guide.md` — the console and API walkthrough, also at
-  `/dashboard/guide`.
+- The frontend package's user guide — the console and API walkthrough.
 - `docs/architecture.md` — how the modules and the delivery pipeline fit.
 - `docs/deployment.md` — configuration and the production runbook.
