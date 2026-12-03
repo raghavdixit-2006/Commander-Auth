@@ -1,0 +1,28 @@
+.orb-container {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.orb-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.orb-fallback {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 62%;
+  height: 62%;
+  color: #fff;
+  filter: drop-shadow(0 0 22px rgba(76, 194, 233, 0.85))
+    drop-shadow(0 0 64px rgba(156, 67, 254, 0.6));
+  transform: translate(-50%, -50%);
+}

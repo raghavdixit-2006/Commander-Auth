@@ -1517,6 +1517,17 @@ svg {
   color: #f5f8f8;
 }
 
+.auth-aside .auth-orb {
+  position: absolute;
+  top: -36px;
+  right: -24px;
+  z-index: -1;
+  width: min(500px, 96%);
+  height: auto;
+  aspect-ratio: 1;
+  opacity: 0.9;
+}
+
 .auth-aside::before {
   position: absolute;
   top: -22%;
