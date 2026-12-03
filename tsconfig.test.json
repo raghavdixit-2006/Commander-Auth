@@ -1,10 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "types": ["node", "vitest"],
+    "jsx": "react-jsx",
+    "types": ["node", "vitest", "vite/client"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
@@ -19,6 +20,6 @@
     "resolveJsonModule": true,
     "noEmit": true
   },
-  "include": ["test/**/*.ts", "vite.config.ts", "vitest.config.ts"],
+  "include": ["test/**/*.ts", "test/**/*.tsx", "vite.config.ts", "vitest.config.ts"],
   "exclude": ["node_modules", "dist", "dist-server"]
 }
