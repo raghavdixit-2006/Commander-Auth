@@ -33,7 +33,6 @@ ENV PORT=8080
 
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY public ./public
 COPY package.json ./
 COPY drizzle ./drizzle
 

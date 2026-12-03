@@ -161,7 +161,6 @@ app depends on it.
 | `BODY_LIMIT_BYTES`     | `65536`     | Maximum JSON request body                                                         |
 | `REQUEST_TIMEOUT_MS`   | `30000`     | Maximum time to receive a full request; `0` disables                              |
 | `OPENAPI_ENABLED`      | `true`      | `/docs/json` and `/docs`; set `false` for a private API                           |
-| `DASHBOARD_ENABLED`    | `true`      | Tenant console at `/dashboard`; set `false` for a private API                     |
 | `CORS_ALLOWED_ORIGINS` | unset       | Comma-separated browser origins allowed cross-origin; blank is same-origin only   |
 | `TRUSTED_ORIGINS`      | unset       | Exact http(s) origins allowed to send cookie-authenticated writes through a proxy |
 | `TRUST_PROXY`          | `false`     | Reverse-proxy hops, or a comma-separated list of proxy IPs/CIDRs; never `true`    |
@@ -304,31 +303,16 @@ The free plan allows 300 emails per day. A 401 means the API key is wrong.
 `permission_denied` or "SMTP account is not yet activated" means the Brevo
 account is not approved for sending yet. In a delivery row, check `last_error`.
 
-## Tenant dashboard
+## Frontend
 
-The API serves a tenant console at `/dashboard`. It is four static files
-(HTML, CSS, JS, and a generated `config.js`) in `public/dashboard/`, loaded into
-memory at startup. There is no build step and the page makes no external
-requests. Set `DASHBOARD_ENABLED=false` to remove the routes.
+The tenant console and marketing site live in a separate React/Vite package.
+The API only serves `/v1`, `/docs`, health, and metrics routes; it does not ship
+static UI.
 
-The console can also be hosted on Vercel while the API runs on Botkeep. In that
-split setup the API needs `CORS_ALLOWED_ORIGINS` set to the console origin, and
-the console gets `CAUTH_API_BASE_URL` at build time. See
-[Split deployment](split-deployment.md) for the branch model, host settings, and
-CORS verification.
-
-The console keeps the API key in `sessionStorage` and calls the API's `/v1`
-endpoints. It does not ship with a key of its own. For the full feature set the
-key needs `client:read`, `client:write`, `usage:read`, `otp:read`, and
-`keys:manage`; a narrower key can sign in but the pages it cannot read show an
-error.
-
-A strict Content-Security-Policy blocks inline scripts, frames, and third-party
-origins. The API-served copy uses `connect-src 'self'`; the Vercel copy allows
-HTTPS API origins. The key still travels in a request header, so serve the
-dashboard over HTTPS like the API. The image copies `public/` into the runtime
-stage, so the console ships with the API artifact; no extra container or static
-host is needed.
+When a frontend proxy fronts the API, set `TRUSTED_ORIGINS` and `TRUST_PROXY`
+so cookie-authenticated writes pass the CSRF check and rate limits use the real
+client IP. `TRUST_PROXY=true` is rejected; see
+[Server and hardening](#server-and-hardening).
 
 ## Database migrations
 
@@ -537,7 +521,6 @@ active in Neon; deleting a file does not invalidate a credential.
 - [ ] PostgreSQL and Redis are private, not publicly reachable.
 - [ ] Secrets come from a secret manager, not an image or repository.
 - [ ] `OPENAPI_ENABLED=false` if documentation should not be public.
-- [ ] `DASHBOARD_ENABLED=false` if the tenant console should not be public.
 - [ ] `CORS_ALLOWED_ORIGINS` lists only trusted console origins; no bare `*`.
 - [ ] `/metrics` restricted to the monitoring network or protected by `METRICS_TOKEN`.
 - [ ] Database backups enabled and restore tested.

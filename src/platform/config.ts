@@ -98,15 +98,9 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((value) => value === 'true'),
-    // Tenant dashboard served same-origin at /dashboard. Disable when the API
-    // is private or a separate console fronts it.
-    DASHBOARD_ENABLED: z
-      .enum(['true', 'false'])
-      .default('true')
-      .transform((value) => value === 'true'),
     // Browser origins allowed to call the API cross-origin, comma separated.
     // Supports an exact origin (https://app.example.com) or a subdomain
-    // wildcard (https://*.vercel.app). Empty keeps the API same-origin only.
+    // wildcard (https://*.example.com). Empty keeps the API same-origin only.
     CORS_ALLOWED_ORIGINS: optionalString,
     // Exact browser origins allowed to send cookie-authenticated writes when
     // a frontend proxy fronts the API. Deliberately stricter than CORS: a

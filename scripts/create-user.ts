@@ -29,7 +29,7 @@ Options:
                            organization has none.
 
 Use this to give an existing tenant a console login. New self-serve accounts
-are created at /signup instead.
+are created from the frontend sign-up page instead.
 `;
 
 const { values } = parseArgs({
@@ -113,7 +113,7 @@ try {
   console.log(`  organization: ${client.companyName} (${client.id})`);
   console.log(`  role:         ${role}`);
   console.log('');
-  console.log('  Sign in at /login, or at /dashboard/ if the console is served here.');
+  console.log('  Sign in through the frontend console.');
   console.log('');
 } catch (error) {
   if (error instanceof DuplicateConsoleUserError) {

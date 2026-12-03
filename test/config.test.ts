@@ -97,12 +97,6 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...validEnv, LOG_PRETTY: 'false' }).LOG_PRETTY).toBe(false);
   });
 
-  it('defaults the dashboard on and parses its switch', () => {
-    expect(loadConfig(validEnv).DASHBOARD_ENABLED).toBe(true);
-    expect(loadConfig({ ...validEnv, DASHBOARD_ENABLED: 'false' }).DASHBOARD_ENABLED).toBe(false);
-    expect(() => loadConfig({ ...validEnv, DASHBOARD_ENABLED: 'yes' })).toThrow(ConfigError);
-  });
-
   it('falls back to SERVER_PORT when PORT is not set', () => {
     expect(loadConfig(validEnv).PORT).toBe(8080);
     expect(loadConfig({ ...validEnv, SERVER_PORT: '9090' }).PORT).toBe(9090);
@@ -118,9 +112,9 @@ describe('loadConfig', () => {
     expect(
       loadConfig({
         ...validEnv,
-        CORS_ALLOWED_ORIGINS: 'https://app.vercel.app, https://*.vercel.app',
+        CORS_ALLOWED_ORIGINS: 'https://app.example.com, https://*.example.com',
       }).CORS_ALLOWED_ORIGINS,
-    ).toBe('https://app.vercel.app, https://*.vercel.app');
+    ).toBe('https://app.example.com, https://*.example.com');
   });
 
   it('parses exact TRUSTED_ORIGINS and normalizes a trailing slash', () => {

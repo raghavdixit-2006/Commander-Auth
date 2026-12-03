@@ -9,7 +9,7 @@ import type { AppInstance } from './fastify.js';
  * The allowlist is explicit. There is no `*` mode: a tenant console is a known
  * deployment, so reflecting any origin would only widen the browser attack
  * surface. A leading wildcard label is supported for provider preview domains
- * such as `https://*.vercel.app`.
+ * such as `https://*.preview.example.com`.
  */
 const ORIGIN_PATTERN =
   /^https?:\/\/(?:\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/i;
@@ -47,7 +47,7 @@ export function parseAllowedOrigins(raw: string | undefined): string[] {
   if (invalid.length > 0) {
     throw new ConfigError([
       `  - CORS_ALLOWED_ORIGINS: invalid origin(s): ${invalid.join(', ')}. ` +
-        'Use scheme://host[:port], for example https://app.example.com or https://*.vercel.app.',
+        'Use scheme://host[:port], for example https://app.example.com or https://*.preview.example.com.',
     ]);
   }
 

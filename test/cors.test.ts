@@ -12,10 +12,9 @@ describe('parseAllowedOrigins', () => {
   });
 
   it('splits, trims, and lowercases entries', () => {
-    expect(parseAllowedOrigins(' https://App.Example.com , https://*.Vercel.app ')).toEqual([
-      'https://app.example.com',
-      'https://*.vercel.app',
-    ]);
+    expect(
+      parseAllowedOrigins(' https://App.Example.com , https://*.Preview.Example.com '),
+    ).toEqual(['https://app.example.com', 'https://*.preview.example.com']);
   });
 
   it('accepts an explicit port', () => {
@@ -31,7 +30,7 @@ describe('parseAllowedOrigins', () => {
 });
 
 describe('isOriginAllowed', () => {
-  const allowed = ['https://app.example.com', 'https://*.vercel.app'];
+  const allowed = ['https://app.example.com', 'https://*.preview.example.com'];
 
   it('matches exact origins only', () => {
     expect(isOriginAllowed('https://app.example.com', allowed)).toBe(true);
@@ -41,19 +40,19 @@ describe('isOriginAllowed', () => {
   });
 
   it('matches one wildcard label and any subdomain depth', () => {
-    expect(isOriginAllowed('https://commander-auth.vercel.app', allowed)).toBe(true);
-    expect(isOriginAllowed('https://commander-auth-git-main-team.vercel.app', allowed)).toBe(true);
-    expect(isOriginAllowed('https://a.b.vercel.app', allowed)).toBe(true);
+    expect(isOriginAllowed('https://tenant.preview.example.com', allowed)).toBe(true);
+    expect(isOriginAllowed('https://tenant-git-main-team.preview.example.com', allowed)).toBe(true);
+    expect(isOriginAllowed('https://a.b.preview.example.com', allowed)).toBe(true);
   });
 
   it('does not match the wildcard apex or a lookalike domain', () => {
-    expect(isOriginAllowed('https://vercel.app', allowed)).toBe(false);
-    expect(isOriginAllowed('https://notvercel.app', allowed)).toBe(false);
-    expect(isOriginAllowed('https://vercel.app.evil.com', allowed)).toBe(false);
+    expect(isOriginAllowed('https://preview.example.com', allowed)).toBe(false);
+    expect(isOriginAllowed('https://notpreview.example.com', allowed)).toBe(false);
+    expect(isOriginAllowed('https://preview.example.com.evil.com', allowed)).toBe(false);
   });
 
   it('does not match a different scheme', () => {
-    expect(isOriginAllowed('http://commander-auth.vercel.app', allowed)).toBe(false);
+    expect(isOriginAllowed('http://tenant.preview.example.com', allowed)).toBe(false);
   });
 });
 
@@ -62,7 +61,7 @@ describe('registerCors', () => {
 
   beforeAll(async () => {
     app = Fastify({ genReqId: () => 'req_test' });
-    await registerCors(app, ['https://app.example.com', 'https://*.vercel.app']);
+    await registerCors(app, ['https://app.example.com', 'https://*.preview.example.com']);
     app.get('/v1/ping', async () => ({ ok: true }));
     await app.ready();
   });
@@ -76,7 +75,7 @@ describe('registerCors', () => {
       method: 'OPTIONS',
       url: '/v1/ping',
       headers: {
-        origin: 'https://commander-auth.vercel.app',
+        origin: 'https://tenant.preview.example.com',
         'access-control-request-method': 'POST',
         'access-control-request-headers': 'authorization,content-type',
       },
@@ -84,7 +83,7 @@ describe('registerCors', () => {
 
     expect(response.statusCode).toBe(204);
     expect(response.headers['access-control-allow-origin']).toBe(
-      'https://commander-auth.vercel.app',
+      'https://tenant.preview.example.com',
     );
     expect(response.headers['access-control-allow-methods']).toContain('POST');
     expect(response.headers['access-control-allow-headers']).toContain('authorization');
