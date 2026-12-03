@@ -15,9 +15,18 @@
   src: url("/fonts/figtree-latin-var.woff2") format("woff2");
 }
 
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/fonts/nunito-latin-var.woff2") format("woff2");
+}
+
 :root {
   --font-sans:
     "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-brand: "Nunito", "Trebuchet MS", "Segoe UI", ui-rounded, system-ui, sans-serif;
   --font-mono:
     ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
@@ -187,22 +196,56 @@ svg {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   color: var(--nav-ink);
   text-decoration: none;
 }
 
 .brand-mark {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   flex: none;
+  transform-origin: 50% 62%;
 }
 
 .brand-name {
-  font-size: 16.5px;
-  font-weight: 620;
-  letter-spacing: -0.035em;
+  font-family: var(--font-brand);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
   white-space: nowrap;
+}
+
+.site-nav .brand-mark {
+  animation: brand-wave 0.9s var(--ease-out) 0.55s both;
+}
+
+.site-nav .brand:hover .brand-mark,
+.site-nav .brand:focus-visible .brand-mark {
+  animation: brand-wave 0.7s var(--ease-out) both;
+}
+
+@keyframes brand-wave {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  20% {
+    transform: rotate(-5deg);
+  }
+
+  40% {
+    transform: rotate(4deg);
+  }
+
+  60% {
+    transform: rotate(-3deg);
+  }
+
+  80% {
+    transform: rotate(1.5deg);
+  }
 }
 
 .nav-links {
@@ -464,10 +507,15 @@ svg {
    -------------------------------------------------------------------------- */
 
 .hero {
-  padding-top: 172px;
+  padding-top: 0;
 }
 
 .hero-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 120px 0 64px;
   text-align: center;
 }
 
@@ -578,10 +626,19 @@ svg {
 .hero-band {
   position: relative;
   isolation: isolate;
-  margin-top: 76px;
-  padding: 88px 0 104px;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 96px 0;
   overflow: hidden;
   background: var(--band);
+}
+
+@supports (height: 100svh) {
+  .hero-copy,
+  .hero-band {
+    min-height: 100svh;
+  }
 }
 
 .hero-band::before {
@@ -730,15 +787,8 @@ svg {
   padding: 26px 28px 30px;
 }
 
-.product-eyebrow {
-  color: #717a7a;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0;
-}
-
 .product-title {
-  margin-top: 9px;
+  margin-top: 0;
   color: var(--ink);
   font-size: 27px;
   font-weight: 560;
@@ -789,10 +839,21 @@ svg {
 }
 
 .product-clock {
-  width: 14px;
-  height: 14px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
   flex: none;
   margin: 0 2px 0 6px;
+  border-radius: 50%;
+  background: #d9dede;
+  color: #f4f6f6;
+}
+
+.product-clock svg {
+  width: 9px;
+  height: 9px;
+  stroke-width: 2.4;
 }
 
 .product-sep {
@@ -872,15 +933,29 @@ svg {
 }
 
 .product-dot {
+  display: grid;
+  place-items: center;
   width: 15px;
   height: 15px;
   flex: none;
   margin-top: 1px;
+  border-radius: 50%;
+  background: #ccd4d4;
+  color: #fff;
+}
+
+.product-dot--ok {
+  background: #188f5b;
+}
+
+.product-dot--warn {
+  background: #e5a11a;
 }
 
 .product-dot svg {
-  width: 15px;
-  height: 15px;
+  width: 10px;
+  height: 10px;
+  stroke-width: 3;
 }
 
 .product-row__text {
@@ -1051,7 +1126,7 @@ svg {
 .bento {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 16px;
+  gap: 18px;
 }
 
 .bento-card {
@@ -1059,12 +1134,15 @@ svg {
   grid-column: span 5;
   display: flex;
   flex-direction: column;
-  min-height: 300px;
-  padding: 30px;
+  min-height: 420px;
+  padding: 34px;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  border-radius: 26px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(56, 198, 236, 0.07), transparent 55%),
+    linear-gradient(180deg, #fff 0%, #f8fbfb 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   transition:
     border-color 0.45s var(--ease-out),
     box-shadow 0.6s var(--ease-out),
@@ -1073,8 +1151,10 @@ svg {
 
 .bento-card:hover {
   border-color: var(--line-strong);
-  box-shadow: 0 18px 44px -34px rgba(5, 34, 40, 0.28);
-  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 26px 60px -40px rgba(5, 34, 40, 0.32);
+  transform: translateY(-4px);
 }
 
 /* Reveal styles give every [data-reveal] element an opacity/transform
@@ -1089,40 +1169,49 @@ svg {
 }
 
 .bento-card--wide {
-  grid-column: span 7;
+  grid-column: span 8;
 }
 
 .bento-card--dark {
-  border-color: #191f1f;
-  background: #0a0d0d;
+  border-color: #161d1d;
+  background:
+    radial-gradient(90% 85% at 100% 0%, rgba(56, 198, 236, 0.2), transparent 52%),
+    linear-gradient(155deg, #0d1212 0%, #070a0a 62%);
   color: #f4f7f7;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 30px 70px -48px rgba(0, 0, 0, 0.7);
 }
 
 .bento-card--dark:hover {
-  border-color: #2b3535;
-  box-shadow: 0 20px 48px -32px rgba(0, 0, 0, 0.52);
+  border-color: #263333;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 34px 80px -44px rgba(0, 0, 0, 0.75);
 }
 
-.bento-card--tint {
-  border-color: #cceef6;
+.bento-card--flow {
+  grid-column: span 4;
+  border-color: #d9eef2;
   background:
-    radial-gradient(80% 120% at 90% 0%, rgba(56, 198, 236, 0.16), transparent 60%),
-    linear-gradient(135deg, #edfbfe, #f8feff);
+    radial-gradient(100% 80% at 100% 0%, rgba(56, 198, 236, 0.12), transparent 58%),
+    linear-gradient(160deg, #fff 0%, #f3fbfc 100%);
 }
 
 .bento-icon {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
   background: var(--accent-soft);
   color: var(--accent-deep);
+  box-shadow: inset 0 0 0 1px rgba(10, 117, 133, 0.06);
 }
 
 .bento-icon svg {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
@@ -1131,55 +1220,53 @@ svg {
 }
 
 .bento-card--dark .bento-icon {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--accent-bright);
-}
-
-.bento-card--tint .bento-icon {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(56, 198, 236, 0.1);
+  color: #8ce8f9;
+  box-shadow: inset 0 0 0 1px rgba(140, 232, 249, 0.16);
 }
 
 .bento-card h3 {
-  margin-top: 22px;
-  font-size: 23px;
+  margin-top: 26px;
+  font-size: 26px;
   font-weight: 540;
   letter-spacing: -0.045em;
-  line-height: 1.08;
+  line-height: 1.06;
 }
 
 .bento-card p {
   max-width: 46ch;
-  margin-top: 10px;
+  margin-top: 12px;
   color: var(--muted);
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 420;
   letter-spacing: -0.022em;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 .bento-card--dark p {
-  color: rgba(244, 247, 247, 0.62);
+  color: rgba(244, 247, 247, 0.64);
 }
 
 .terminal {
-  margin: 22px 0 0;
+  margin: 24px 0 0;
   padding: 16px;
   overflow-x: auto;
-  border: 1px solid #1e2626;
-  border-radius: 12px;
-  background: #111616;
+  border: 1px solid #1d2828;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #0f1515, #0b1010);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   color: #dbe7e7;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   letter-spacing: 0;
-  line-height: 1.75;
+  line-height: 1.7;
 }
 
 .code-pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-  gap: 20px 14px;
-  margin-top: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 22px 16px;
+  margin-top: 22px;
 }
 
 .code-label {
@@ -1219,31 +1306,39 @@ svg {
 .scope-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 16px;
+  gap: 7px;
+  margin-top: 18px;
 }
 
 .scope {
-  padding: 4px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 6px;
-  color: #aebbbb;
+  padding: 5px 10px;
+  border: 1px solid rgba(140, 232, 249, 0.2);
+  border-radius: 999px;
+  background: rgba(56, 198, 236, 0.07);
+  color: #9eeaf8;
   font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: 0;
 }
 
 .event-list {
-  margin-top: 18px;
+  margin-top: 24px;
+  padding: 4px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.74);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 40px -34px rgba(5, 34, 40, 0.28);
 }
 
 .event {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 11px 0;
+  gap: 12px;
+  padding: 14px 0;
   border-top: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .event:first-child {
@@ -1251,82 +1346,49 @@ svg {
 }
 
 .event-dot {
-  width: 7px;
-  height: 7px;
+  width: 9px;
+  height: 9px;
   flex: none;
   border-radius: 50%;
-  background: #ccd4d4;
+  background: #d3dada;
+  box-shadow: 0 0 0 4px rgba(211, 218, 218, 0.26);
 }
 
 .event-dot--ok {
-  background: #188f5b;
-  box-shadow: 0 0 0 3px rgba(24, 143, 91, 0.1);
+  background: #13a066;
+  box-shadow: 0 0 0 4px rgba(19, 160, 102, 0.13);
+}
+
+.event-dot--warn {
+  background: #d99a1c;
+  box-shadow: 0 0 0 4px rgba(217, 154, 28, 0.14);
+}
+
+.event-list .event:first-child .event-dot--ok {
+  animation: event-pulse 2.8s ease-out infinite;
+}
+
+@keyframes event-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px rgba(19, 160, 102, 0.13);
+  }
+
+  50% {
+    box-shadow: 0 0 0 7px rgba(19, 160, 102, 0.04);
+  }
 }
 
 .event-name {
   flex: 1;
-  color: #3b4343;
-  font-weight: 480;
+  color: #303838;
+  font-weight: 560;
 }
 
 .event-time {
   color: var(--faint);
   font-family: var(--font-mono);
   font-size: 10.5px;
-}
-
-.tenant-map {
-  display: grid;
-  gap: 7px;
-  margin-top: 20px;
-}
-
-.tenant-node {
-  display: block;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfcfc;
-  color: #4a5252;
-  font-size: 11.5px;
-  font-weight: 480;
-  text-align: center;
-}
-
-.tenant-node--org {
-  border-color: #0a0d0d;
-  background: #0a0d0d;
-  color: #fff;
-}
-
-.tenant-link {
-  width: 1px;
-  height: 10px;
-  margin-inline: auto;
-  background: var(--line-strong);
-}
-
-.tenant-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.stack-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 20px;
-}
-
-.stack-pill {
-  padding: 6px 11px;
-  border: 1px solid #bfe8f1;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.7);
-  color: #24545c;
-  font-size: 11.5px;
-  font-weight: 480;
 }
 
 /* --------------------------------------------------------------------------
@@ -1718,11 +1780,12 @@ svg {
   }
 
   .bento {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .bento-card,
-  .bento-card--wide {
+  .bento-card--wide,
+  .bento-card--flow {
     grid-column: span 1;
   }
 
@@ -1759,8 +1822,8 @@ svg {
     left: 16px;
   }
 
-  .hero {
-    padding-top: 136px;
+  .hero-copy {
+    padding: 112px 0 56px;
   }
 
   .auth-page {
@@ -1789,8 +1852,8 @@ svg {
     width: min(1160px, 100% - 32px);
   }
 
-  .hero {
-    padding-top: 118px;
+  .hero-copy {
+    padding: 104px 0 52px;
   }
 
   .hero-sub {
@@ -1799,8 +1862,7 @@ svg {
   }
 
   .hero-band {
-    margin-top: 52px;
-    padding: 52px 0 64px;
+    padding: 52px 0;
   }
 
   .product-wrap {
@@ -1880,7 +1942,8 @@ svg {
 
   .bento-card {
     min-height: 0;
-    padding: 24px;
+    padding: 26px;
+    border-radius: 22px;
   }
 
   .step {
@@ -1926,12 +1989,12 @@ svg {
 
 @media (max-width: 460px) {
   .brand-name {
-    font-size: 15.5px;
+    font-size: 17px;
   }
 
   .brand-mark {
-    width: 27px;
-    height: 27px;
+    width: 30px;
+    height: 30px;
   }
 
   .hero-h1 {
@@ -1969,12 +2032,13 @@ svg {
 }
 
 @media (max-height: 620px) and (min-width: 941px) {
-  .hero {
-    padding-top: 140px;
+  .hero-copy {
+    padding-top: 108px;
+    padding-bottom: 44px;
   }
 
   .hero-band {
-    margin-top: 52px;
+    padding: 48px 0;
   }
 }
 
