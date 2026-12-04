@@ -78,10 +78,14 @@ Send server-to-server API requests to `https://commander-auth.onrender.com`, and
 
 ### 5. Send a verification code
 
-Call `POST /v1/otp/generate` from your backend whenever a user initiates signup, sign-in, or an email change:
+Call `POST /v1/otp/generate` from your backend whenever a user initiates signup, sign-in, or an email change.
+
+> **Shell syntax note:** Multi-line `\` continuations and `'...'` single-quoted JSON only work in **macOS / Linux / Git Bash**. In **Windows Command Prompt (`cmd.exe`)**, paste the single-line command with `\"` escaped quotes; in **PowerShell**, use `Invoke-RestMethod` (or `curl.exe`, since `curl` aliases `Invoke-WebRequest`).
+
+**macOS / Linux / Git Bash**
 
 ```bash
-curl -i -X POST "$CAUTH_API_URL/v1/otp/generate" \
+curl -i -X POST "https://commander-auth.onrender.com/v1/otp/generate" \
   -H "Authorization: Bearer $CAUTH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: signup-usr_8412-attempt-1" \
@@ -92,6 +96,21 @@ curl -i -X POST "$CAUTH_API_URL/v1/otp/generate" \
       "flow": "signup"
     }
   }'
+```
+
+**Windows Command Prompt (`cmd.exe`)**
+
+```cmd
+curl -i -X POST "https://commander-auth.onrender.com/v1/otp/generate" -H "Authorization: Bearer YOUR_API_KEY" -H "Content-Type: application/json" -H "Idempotency-Key: signup-usr_8412-attempt-1" -d "{\"email\":\"user@example.com\",\"metadata\":{\"userId\":\"usr_8412\",\"flow\":\"signup\"}}"
+```
+
+**Windows PowerShell**
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "https://commander-auth.onrender.com/v1/otp/generate" `
+  -Headers @{ Authorization = "Bearer YOUR_API_KEY"; "Idempotency-Key" = "signup-usr_8412-attempt-1" } `
+  -ContentType "application/json" `
+  -Body '{"email":"user@example.com","metadata":{"userId":"usr_8412","flow":"signup"}}'
 ```
 
 A successful request returns `201 Created` with a `Location` response header and a verification resource:
@@ -115,14 +134,31 @@ Store `id` (`verificationId`) server-side in the user's session or encrypted coo
 
 When the user types the six-digit code into your UI, submit it from your server alongside the session-bound `verificationId`:
 
+**macOS / Linux / Git Bash**
+
 ```bash
-curl -i -X POST "$CAUTH_API_URL/v1/otp/verify" \
+curl -i -X POST "https://commander-auth.onrender.com/v1/otp/verify" \
   -H "Authorization: Bearer $CAUTH_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "verificationId": "6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70",
     "code": "482910"
   }'
+```
+
+**Windows Command Prompt (`cmd.exe`)**
+
+```cmd
+curl -i -X POST "https://commander-auth.onrender.com/v1/otp/verify" -H "Authorization: Bearer YOUR_API_KEY" -H "Content-Type: application/json" -d "{\"verificationId\":\"6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70\",\"code\":\"482910\"}"
+```
+
+**Windows PowerShell**
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "https://commander-auth.onrender.com/v1/otp/verify" `
+  -Headers @{ Authorization = "Bearer YOUR_API_KEY" } `
+  -ContentType "application/json" `
+  -Body '{"verificationId":"6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70","code":"482910"}'
 ```
 
 When the code matches, Commander Auth returns `200 OK`:
@@ -150,14 +186,31 @@ Once `status` is `"VERIFIED"`, update the email verification flag in your applic
 
 If the recipient does not see the email after the cooldown expires, let them request a fresh code:
 
+**macOS / Linux / Git Bash**
+
 ```bash
-curl -i -X POST "$CAUTH_API_URL/v1/otp/resend" \
+curl -i -X POST "https://commander-auth.onrender.com/v1/otp/resend" \
   -H "Authorization: Bearer $CAUTH_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: resend-usr_8412-1" \
   -d '{
     "verificationId": "6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70"
   }'
+```
+
+**Windows Command Prompt (`cmd.exe`)**
+
+```cmd
+curl -i -X POST "https://commander-auth.onrender.com/v1/otp/resend" -H "Authorization: Bearer YOUR_API_KEY" -H "Content-Type: application/json" -H "Idempotency-Key: resend-usr_8412-1" -d "{\"verificationId\":\"6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70\"}"
+```
+
+**Windows PowerShell**
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "https://commander-auth.onrender.com/v1/otp/resend" `
+  -Headers @{ Authorization = "Bearer YOUR_API_KEY"; "Idempotency-Key" = "resend-usr_8412-1" } `
+  -ContentType "application/json" `
+  -Body '{"verificationId":"6f1c2a9e-1d4b-4c1e-9a7f-2b3c4d5e6f70"}'
 ```
 
 Resending issues a new six-digit code inside the **same** verification ID, resets the wrong-attempt counter to `0`, and restarts the 5-minute expiration clock. Any earlier unsent delivery for that challenge is marked `SUPERSEDED`, and previous codes immediately stop working. Each verification supports up to **3 resends** with a **30-second** cooldown between sends.

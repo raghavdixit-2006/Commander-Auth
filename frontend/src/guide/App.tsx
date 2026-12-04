@@ -31,8 +31,10 @@ const RESET_MS = 2000;
 const DESKTOP_MEDIA = '(min-width: 1024px)';
 
 const LANGUAGE_LABELS: Record<string, string> = {
-  bash: 'Shell · cURL',
+  bash: 'macOS / Linux · cURL',
   sh: 'Shell',
+  cmd: 'Windows CMD · cURL',
+  powershell: 'PowerShell',
   json: 'JSON',
   typescript: 'TypeScript',
   ts: 'TypeScript',
