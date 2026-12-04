@@ -31,3 +31,9 @@ Thumbs.db
 
 # Local parity screenshots (not tracked)
 /.parity/
+
+# Vercel CLI link
+.vercel/
+
+.vercel
+.env*
