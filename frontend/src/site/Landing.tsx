@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import {
   LuArrowDown,
   LuArrowRight,
@@ -8,6 +8,8 @@ import {
   LuMail,
   LuTriangleAlert,
 } from 'react-icons/lu';
+import { Orb } from '../shared/Orb.js';
+import { TextType } from '../shared/TextType.js';
 import { SiteFooter, SiteHeader } from './SiteChrome.js';
 
 interface LandingProps {
@@ -208,29 +210,99 @@ function Step({ index, title, chip, children }: StepProps) {
    -------------------------------------------------------------------------- */
 
 export function Landing({ signedIn }: LandingProps) {
+  const heroRef = useRef<HTMLDivElement | null>(null);
+  const orbStageRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const stage = orbStageRef.current;
+
+    if (!stage) {
+      return;
+    }
+
+    let raf = 0;
+
+    const syncFade = (): void => {
+      raf = 0;
+      const heroHeight = heroRef.current?.offsetHeight || window.innerHeight || 720;
+      const fadeDistance = Math.max(220, heroHeight * 0.55);
+      const linear = Math.min(1, Math.max(0, window.scrollY / fadeDistance));
+      const eased = linear * linear * (3 - 2 * linear);
+      const opacity = 0.18 + eased * (0.94 - 0.18);
+      const blur = (1 - eased) * 5;
+
+      stage.style.setProperty('--orb-opacity', opacity.toFixed(3));
+      stage.style.setProperty('--orb-blur', `${blur.toFixed(2)}px`);
+    };
+
+    const scheduleSync = (): void => {
+      if (!raf) {
+        raf = requestAnimationFrame(syncFade);
+      }
+    };
+
+    syncFade();
+    window.addEventListener('scroll', scheduleSync, { passive: true });
+    window.addEventListener('resize', scheduleSync, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', scheduleSync);
+      window.removeEventListener('resize', scheduleSync);
+    };
+  }, []);
+
   return (
     <>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
 
+      <div className="landing-backdrop" aria-hidden="true"></div>
+      <div className="landing-orb-stage" ref={orbStageRef} aria-hidden="true">
+        <Orb
+          className="landing-orb"
+          colors={['#9c43fe', '#4cc2e9', '#101499']}
+          hoverIntensity={1}
+          trail={1}
+          rotateOnHover
+          followCursor
+        />
+      </div>
+
       <SiteHeader signedIn={signedIn} />
 
       <main id="main">
         <section className="hero">
-          <div className="container hero-copy">
+          <div className="container hero-copy" ref={heroRef}>
             <h1 className="hero-h1">
               <span>
                 <span className="hero-h1__soft">Email verification,</span>
               </span>
-              <span>as an API.</span>
+              <span className="hero-h1__typed">
+                <TextType
+                  as="span"
+                  text={['as an API.', 'in 3 calls.', 'for any app.', 'at any scale.']}
+                  typingSpeed={75}
+                  initialDelay={350}
+                  pauseDuration={1500}
+                  deletingSpeed={50}
+                  deleteMode="backspace"
+                  typeEffect="fade"
+                  mistakes={0.2}
+                  cursorStyle="bar"
+                  cursorColor="#7fe1f2"
+                  cursorGlide
+                  showCursor
+                />
+              </span>
             </h1>
             <p className="hero-sub">
               Send a six-digit code, verify it, and inspect every delivery. Your database, your
               branding, your keys.
             </p>
             <div className="hero-actions">
-              <a className="button button--dark" href="/signup">
+              <a className="button button--light" href="/signup">
                 Create account
                 <LuArrowRight className="icon" aria-hidden="true" />
               </a>
@@ -242,10 +314,6 @@ export function Landing({ signedIn }: LandingProps) {
           </div>
 
           <div className="hero-band">
-            <div className="band-glow band-glow--one" aria-hidden="true"></div>
-            <div className="band-glow band-glow--two" aria-hidden="true"></div>
-            <div className="band-grid" aria-hidden="true"></div>
-            <div className="band-sweep" aria-hidden="true"></div>
             <ProductPreview />
           </div>
         </section>
@@ -370,7 +438,7 @@ export function Landing({ signedIn }: LandingProps) {
             <p>
               Create an account, make a project, and copy a key. Your first code is minutes away.
             </p>
-            <a className="button button--dark" href="/signup">
+            <a className="button button--light" href="/signup">
               Create account
               <LuArrowRight className="icon" aria-hidden="true" />
             </a>

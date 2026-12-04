@@ -1,32 +1,10 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { LuCheck } from 'react-icons/lu';
 import { ApiClient, ApiError } from '../shared/api.js';
-import { BrandMark } from '../shared/BrandMark.js';
 import { Orb } from '../shared/Orb.js';
+import { SiteHeader } from './SiteChrome.js';
 
 const api = new ApiClient();
-
-/** The auth aside is hidden below 941px, so the orb has nothing to fill there. */
-function useAsideVisible(): boolean {
-  const query = '(min-width: 941px)';
-  const [visible, setVisible] = useState(() => window.matchMedia?.(query).matches ?? true);
-
-  useEffect(() => {
-    const media = window.matchMedia?.(query);
-
-    if (!media) {
-      return;
-    }
-
-    const update = () => setVisible(media.matches);
-    update();
-    media.addEventListener('change', update);
-
-    return () => media.removeEventListener('change', update);
-  }, []);
-
-  return visible;
-}
 
 interface AuthLayoutProps {
   page: 'login' | 'signup';
@@ -38,12 +16,29 @@ interface AuthLayoutProps {
 }
 
 function AuthLayout({ page, kicker, headline, lede, points, children }: AuthLayoutProps) {
-  const asideVisible = useAsideVisible();
-
   return (
-    <div className="auth-page" data-page={page}>
-      <aside className="auth-aside">
-        {asideVisible ? (
+    <>
+      <SiteHeader signedIn={false} page={page} />
+      <div className="auth-page" data-page={page}>
+        <aside className="auth-aside">
+          <div className="auth-pitch">
+            <p className="kicker kicker--light">{kicker}</p>
+            <h1>{headline}</h1>
+            <p>{lede}</p>
+            <ul className="auth-points">
+              {points.map((point) => (
+                <li key={point}>
+                  <LuCheck aria-hidden="true" />
+                  {point}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <p className="auth-aside-foot">Self-hosted email OTP as a service</p>
+        </aside>
+
+        <main className="auth-main">
           <Orb
             className="auth-orb"
             colors={['#9c43fe', '#4cc2e9', '#101499']}
@@ -52,42 +47,11 @@ function AuthLayout({ page, kicker, headline, lede, points, children }: AuthLayo
             rotateOnHover
             followCursor
           />
-        ) : null}
 
-        <a className="brand" href="/" aria-label="Commander Auth home">
-          <BrandMark className="brand-mark" />
-          <span className="brand-name">Commander Auth</span>
-        </a>
-
-        <div className="auth-pitch">
-          <p className="kicker kicker--light">{kicker}</p>
-          <h1>{headline}</h1>
-          <p>{lede}</p>
-          <ul className="auth-points">
-            {points.map((point) => (
-              <li key={point}>
-                <LuCheck aria-hidden="true" />
-                {point}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <p className="auth-aside-foot">Self-hosted email OTP as a service</p>
-      </aside>
-
-      <main className="auth-main">
-        <div className="auth-card">
-          <div className="auth-mobile-brand">
-            <a className="brand" href="/" aria-label="Commander Auth home">
-              <BrandMark className="brand-mark" />
-              <span className="brand-name">Commander Auth</span>
-            </a>
-          </div>
-          {children}
-        </div>
-      </main>
-    </div>
+          <div className="auth-card">{children}</div>
+        </main>
+      </div>
+    </>
   );
 }
 

@@ -307,6 +307,8 @@ function createTexture(gl: WebGL2RenderingContext, source: HTMLCanvasElement): W
   }
 
   gl.bindTexture(gl.TEXTURE_2D, texture);
+  // Canvas rows start at the top; WebGL texture rows start at the bottom.
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);

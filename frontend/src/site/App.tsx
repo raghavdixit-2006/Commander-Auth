@@ -21,7 +21,7 @@ function NotFoundPage() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <SiteHeader signedIn={signedIn} />
+      <SiteHeader signedIn={signedIn} page="not-found" />
       <main id="main">
         <section className="section">
           <div className="container section-heading">

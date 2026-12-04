@@ -8,9 +8,10 @@ import {
   useState,
 } from 'react';
 import { ApiClient, ApiError } from '../shared/api.js';
-import { BrandMark } from '../shared/BrandMark.js';
 import { initials } from '../shared/format.js';
 import { Icon, type IconName } from '../shared/icons.js';
+import { TopNav } from '../shared/TopNav.js';
+import '../shared/top-nav.css';
 import { AuthScreen } from './AuthScreen.js';
 import {
   ConsoleContext,
@@ -572,103 +573,97 @@ export function App() {
       ) : null}
 
       {!booting && mode !== '' ? (
-        <div className="shell">
-          <aside className="sidebar">
-            <a className="brand" href="#overview" aria-label="Commander Auth console home">
-              <span className="brand-mark" aria-hidden="true">
-                <BrandMark />
-              </span>
-              <span className="brand-name">Commander Auth</span>
-              <span className="brand-tag">console</span>
-            </a>
-
-            <div className="tenant-card">
-              <span className="tenant-avatar" aria-hidden="true">
-                {tenantAvatar}
-              </span>
-              <span className="tenant-copy">
-                <strong>{tenantName}</strong>
-                {mode === 'session' && organizations.length >= 2 ? (
-                  <select
-                    className="org-select"
-                    aria-label="Active organization"
-                    value={organization?.id ?? ''}
-                    disabled={switchingOrg}
-                    onChange={(event) => void switchOrganization(event.target.value)}
+        <>
+          <TopNav
+            brandHref="#overview"
+            brandAriaLabel="Commander Auth console home"
+            sectionTitle="Console"
+            links={[
+              { label: 'Overview', href: '/' },
+              { label: 'User guide', href: '/dashboard/guide' },
+              { label: 'API reference', href: '/docs', external: true },
+            ]}
+            actions={[
+              {
+                label: 'Sign out',
+                variant: 'primary',
+                onClick: () =>
+                  signOut(
+                    mode === 'session'
+                      ? 'Signed out.'
+                      : 'Signed out. Sign in, or paste a key to reconnect.',
+                  ),
+              },
+            ]}
+          />
+          <div className="shell">
+            <aside className="sidebar">
+              <div className="tenant-card">
+                <span className="tenant-avatar" aria-hidden="true">
+                  {tenantAvatar}
+                </span>
+                <span className="tenant-copy">
+                  <strong>{tenantName}</strong>
+                  {mode === 'session' && organizations.length >= 2 ? (
+                    <select
+                      className="org-select"
+                      aria-label="Active organization"
+                      value={organization?.id ?? ''}
+                      disabled={switchingOrg}
+                      onChange={(event) => void switchOrganization(event.target.value)}
+                    >
+                      {organizations.map((item) => (
+                        <option value={item.id} key={item.id}>
+                          {item.companyName}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  <span>{tenantEmail}</span>
+                </span>
+                {mode === 'session' ? (
+                  <button
+                    type="button"
+                    className="org-add"
+                    aria-label="Create organization"
+                    title="Create organization"
+                    onClick={() =>
+                      openDialog(<CreateOrganizationDialog onCreated={organizationCreated} />)
+                    }
                   >
-                    {organizations.map((item) => (
-                      <option value={item.id} key={item.id}>
-                        {item.companyName}
-                      </option>
-                    ))}
-                  </select>
+                    +
+                  </button>
                 ) : null}
-                <span>{tenantEmail}</span>
-              </span>
-              {mode === 'session' ? (
-                <button
-                  type="button"
-                  className="org-add"
-                  aria-label="Create organization"
-                  title="Create organization"
-                  onClick={() =>
-                    openDialog(<CreateOrganizationDialog onCreated={organizationCreated} />)
-                  }
-                >
-                  +
-                </button>
-              ) : null}
-            </div>
-
-            <nav className="nav" aria-label="Primary">
-              <p className="nav-label">Monitor</p>
-              <NavItem route="overview" active={route} icon="grid" label="Overview" />
-              <NavItem route="verifications" active={route} icon="inbox" label="Verifications" />
-              <NavItem route="deliveries" active={route} icon="send" label="Deliveries" />
-
-              <p className="nav-label">Configure</p>
-              <NavItem route="projects" active={route} icon="folder" label="Projects" />
-              <NavItem route="keys" active={route} icon="key" label="API keys" />
-              <NavItem route="branding" active={route} icon="palette" label="Branding" />
-            </nav>
-
-            <div className="sidebar-foot">
-              <div className="foot-links">
-                <a href="/dashboard/guide">Guide</a>
-                <a href="/docs" target="_blank" rel="noreferrer">
-                  API docs ↗
-                </a>
-                <button
-                  type="button"
-                  className="link-button"
-                  onClick={() =>
-                    signOut(
-                      mode === 'session'
-                        ? 'Signed out.'
-                        : 'Signed out. Sign in, or paste a key to reconnect.',
-                    )
-                  }
-                >
-                  Sign out
-                </button>
               </div>
-            </div>
-          </aside>
 
-          <main className="main">
-            <header className="topbar">
-              <div className="topbar-heading">
-                <p className="eyebrow">{meta.eyebrow}</p>
-                <h1>{meta.title}</h1>
+              <nav className="nav" aria-label="Primary">
+                <p className="nav-label">Monitor</p>
+                <NavItem route="overview" active={route} icon="grid" label="Overview" />
+                <NavItem route="verifications" active={route} icon="inbox" label="Verifications" />
+                <NavItem route="deliveries" active={route} icon="send" label="Deliveries" />
+
+                <p className="nav-label">Configure</p>
+                <NavItem route="projects" active={route} icon="folder" label="Projects" />
+                <NavItem route="keys" active={route} icon="key" label="API keys" />
+                <NavItem route="branding" active={route} icon="palette" label="Branding" />
+              </nav>
+            </aside>
+
+            <main className="main">
+              <header className="topbar">
+                <div className="topbar-heading">
+                  <p className="eyebrow">{meta.eyebrow}</p>
+                  <h1>{meta.title}</h1>
+                </div>
+                <div className="topbar-actions" ref={setActionsHost}></div>
+              </header>
+
+              <div id="view" className="view" tabIndex={-1} key={`${route}:${refreshToken}`}>
+                {viewFor(route)}
               </div>
-              <div className="topbar-actions" ref={setActionsHost}></div>
-            </header>
-
-            <div id="view" className="view" tabIndex={-1} key={`${route}:${refreshToken}`}>
-              {viewFor(route)}
-            </div>
-          </main>
-        </div>
+            </main>
+          </div>
+        </>
       ) : null}
 
       <div className="toasts" aria-live="polite" aria-atomic="false">
