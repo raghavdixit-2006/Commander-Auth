@@ -29,7 +29,7 @@ Follow these steps to integrate Commander Auth into a production application fro
 
 ### 1. Create your account
 
-Open `/signup` on your Commander Auth site and enter:
+Open [https://commander-auth.vercel.app/signup](https://commander-auth.vercel.app/signup) and enter:
 
 - Your full name
 - Your organization or company name
@@ -40,7 +40,7 @@ Select **Create account**. Commander Auth provisions your user profile (`OWNER` 
 
 ### 2. Organize projects and allowed origins
 
-Open **Projects** in the console (`/dashboard/`). Every organization begins with **Default**, and you can create dedicated projects for separate products or deployment stages (for example, `Web Production` and `Mobile Production`).
+Open **Projects** in the [web console](https://commander-auth.vercel.app/dashboard/). Every organization begins with **Default**, and you can create dedicated projects for separate products or deployment stages (for example, `Web Production` and `Mobile Production`).
 
 For each project you can configure:
 
@@ -70,11 +70,11 @@ cauth_live_c7d176b13cd9f4e3_bf69b56afa5eaf30...
 Add your API base URL and API key to your server's secrets manager or deployment runtime environment:
 
 ```text
-CAUTH_API_URL=https://api.example.com
+CAUTH_API_URL=https://commander-auth.onrender.com
 CAUTH_API_KEY=cauth_live_...
 ```
 
-Notice that `CAUTH_API_URL` targets your dedicated API endpoint host, whereas your team accesses the dashboard on the web console host.
+Send server-to-server API requests to `https://commander-auth.onrender.com`, and manage workspaces in the web console at [https://commander-auth.vercel.app/dashboard/](https://commander-auth.vercel.app/dashboard/).
 
 ### 5. Send a verification code
 
@@ -514,7 +514,7 @@ Give end users a fast, accessible code-entry experience:
 
 ### AI coding assistant prompt
 
-Replace `YOUR-API-BASE-URL` with your production API host and pass the full block below to your coding assistant alongside your repository:
+Pass the full block below to your coding assistant alongside your repository (replace `https://commander-auth.onrender.com` only if you run a custom API domain):
 
 ```prompt
 You are adding email OTP (one-time passcode) verification to my application using Commander Auth as the verification provider.
@@ -523,7 +523,7 @@ ROLE OF COMMANDER AUTH
 My backend asks Commander Auth to send a 6-digit code to a user's email address. The user types that code into my UI, and my backend sends it back to Commander Auth for verification. Commander Auth never exposes the plaintext code in any HTTP response.
 
 ENVIRONMENT CONFIGURATION
-- Base URL: https://YOUR-API-BASE-URL (for example https://api.example.com)
+- Base URL: https://commander-auth.onrender.com
 - API key: read from the server environment variable CAUTH_API_KEY
 - Send JSON requests with header: Authorization: Bearer <CAUTH_API_KEY>
 - Strictly keep credentials on the server. Never expose CAUTH_API_KEY in client bundles, mobile apps, or public repositories.
@@ -566,7 +566,7 @@ Match my project's existing framework conventions, folder structure, validation 
 
 ### Base URL and authentication
 
-Send API requests to your **API host** (distinct from the web console host). Authenticate every request with one of the following headers:
+Send server-to-server API requests directly to **`https://commander-auth.onrender.com`** (the frontend web host also proxies `/v1/*` and `/docs` at [https://commander-auth.vercel.app](https://commander-auth.vercel.app)). Authenticate every API request with one of the following headers:
 
 ```text
 Authorization: Bearer cauth_live_...
@@ -578,7 +578,15 @@ Or for integrations that restrict `Authorization` header customization:
 X-API-Key: cauth_live_...
 ```
 
-Interactive OpenAPI documentation is available at `/docs`, and the machine-readable OpenAPI schema is served at `/docs/json`.
+| Surface                  | Live URL                                                                                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API Base URL             | `https://commander-auth.onrender.com`                                                                                                                                                       |
+| Web Console              | [https://commander-auth.vercel.app/dashboard/](https://commander-auth.vercel.app/dashboard/)                                                                                                |
+| Sign up / Sign in        | [https://commander-auth.vercel.app/signup](https://commander-auth.vercel.app/signup) · [https://commander-auth.vercel.app/login](https://commander-auth.vercel.app/login)                   |
+| User Guide               | [https://commander-auth.vercel.app/dashboard/guide](https://commander-auth.vercel.app/dashboard/guide)                                                                                      |
+| Interactive OpenAPI Docs | [https://commander-auth.vercel.app/docs](https://commander-auth.vercel.app/docs) · [https://commander-auth.onrender.com/docs](https://commander-auth.onrender.com/docs)                     |
+| OpenAPI JSON Spec        | [https://commander-auth.vercel.app/docs/json](https://commander-auth.vercel.app/docs/json) · [https://commander-auth.onrender.com/docs/json](https://commander-auth.onrender.com/docs/json) |
+| Health / Readiness Probe | `GET https://commander-auth.onrender.com/health/live` · [https://commander-auth.onrender.com/health/ready](https://commander-auth.onrender.com/health/ready)                                |
 
 ### Generate a code
 
@@ -750,12 +758,12 @@ Validation failures (`400 VALIDATION_ERROR`) also include an `errors` array deta
 
 ## Console administration
 
-Manage tenants, team workflows, branding, and live diagnostics from the web console at `/dashboard/`.
+Manage tenants, team workflows, branding, and live diagnostics from the web console at [https://commander-auth.vercel.app/dashboard/](https://commander-auth.vercel.app/dashboard/).
 
 ### Signing in and key sessions
 
-- **Account session:** Sign in at `/login` to receive a secure `httpOnly` browser cookie (`30-day` duration). Switching organizations applies across tabs within your session.
-- **Scoped API key access:** Select **Use an API key instead** on `/login` to inspect a tenant using a provisioned key stored solely in tab-scoped `sessionStorage`. Pages requiring scopes that key lacks will indicate insufficient permissions without exposing unauthorized controls.
+- **Account session:** Sign in at [https://commander-auth.vercel.app/login](https://commander-auth.vercel.app/login) to receive a secure `httpOnly` browser cookie (`30-day` duration). Switching organizations applies across tabs within your session.
+- **Scoped API key access:** Select **Use an API key instead** on [https://commander-auth.vercel.app/login](https://commander-auth.vercel.app/login) to inspect a tenant using a provisioned key stored solely in tab-scoped `sessionStorage`. Pages requiring scopes that key lacks will indicate insufficient permissions without exposing unauthorized controls.
 
 ### Organizations and workspace switching
 
@@ -843,4 +851,4 @@ Note that an API key created using `keys:manage` can only be granted scopes that
 | Recipient reports missing email while console shows `SENT`              | Outbound carrier accepted the message; filtered by recipient inbox        | Ask the recipient to check Spam/Junk or corporate quarantine; verify sender name/branding looks trustworthy. |
 | Delivery shows `DEAD` in console **Deliveries**                         | Outbound provider rejected recipient address or bounced permanently       | Inspect `lastError` in the delivery row to resolve recipient address issues or domain deliverability blocks. |
 
-For interactive endpoint schemas and live OpenAPI specifications, visit `/docs` or `/docs/json`.
+For interactive endpoint schemas and live OpenAPI specifications, visit [https://commander-auth.vercel.app/docs](https://commander-auth.vercel.app/docs) ([OpenAPI JSON](https://commander-auth.vercel.app/docs/json)) or directly on the API host at [https://commander-auth.onrender.com/docs](https://commander-auth.onrender.com/docs).
