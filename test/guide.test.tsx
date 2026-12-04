@@ -98,4 +98,66 @@ describe('guide renderer', () => {
       '/dashboard/',
     );
   });
+
+  it('renders an indexed, collapsible left sidebar matching section headings and production-only copy', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+
+    await renderGuide();
+
+    const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('.guide-index-link'));
+    expect(links.length).toBeGreaterThanOrEqual(8);
+
+    for (const link of links) {
+      const targetId = link.getAttribute('href')?.replace(/^#/, '') ?? '';
+      expect(targetId).not.toBe('');
+      expect(container.querySelector(`#${targetId}`)).not.toBeNull();
+    }
+
+    const rail = container.querySelector<HTMLElement>('#guide-index');
+    expect(rail?.getAttribute('data-open')).toBe('true');
+
+    const collapseButton = container.querySelector<HTMLButtonElement>('.guide-rail-collapse');
+    await act(async () => {
+      collapseButton?.click();
+    });
+
+    expect(rail?.getAttribute('data-open')).toBe('false');
+    const miniRail = container.querySelector<HTMLElement>('.guide-mini-rail');
+    const expandTab = container.querySelector<HTMLButtonElement>('.guide-expand-tab');
+    expect(miniRail).not.toBeNull();
+    expect(expandTab).not.toBeNull();
+    expect(miniRail?.querySelectorAll('.guide-mini-link').length).toBeGreaterThanOrEqual(8);
+
+    await act(async () => {
+      expandTab?.click();
+    });
+
+    expect(rail?.getAttribute('data-open')).toBe('true');
+
+    const docText = container.querySelector('.doc')?.textContent ?? '';
+    expect(docText).not.toMatch(
+      /localhost|127\.0\.0\.1|Mailpit|postman_collection|OTP_TTL_SECONDS|pnpm create-/i,
+    );
+    expect(container.querySelector('.doc-chapter-num')?.textContent).toBe('1.');
+    expect(container.querySelector('.guide-index-num')?.textContent).toBe('1.');
+  });
+
+  it('filters the guide index by keyword', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+
+    await renderGuide();
+
+    const input = container.querySelector<HTMLInputElement>('.guide-filter-input');
+    expect(input).not.toBeNull();
+
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    await act(async () => {
+      setter?.call(input, 'RFC 9457');
+      input?.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    const visibleChapters = container.querySelectorAll('.guide-index-chapter');
+    expect(visibleChapters.length).toBe(1);
+    expect(visibleChapters[0]?.textContent).toContain('Error reference');
+  });
 });
