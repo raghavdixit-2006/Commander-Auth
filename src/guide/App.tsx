@@ -12,6 +12,7 @@ import {
   LuCheck,
   LuChevronDown,
   LuChevronRight,
+  LuChevronUp,
   LuCopy,
   LuPanelLeftClose,
   LuPanelLeftOpen,
@@ -91,6 +92,7 @@ interface CodePanelProps {
 function CodePanel({ code, languageClassName, isPrompt }: CodePanelProps) {
   const [label, setLabel] = useState('Copy');
   const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -128,6 +130,67 @@ function CodePanel({ code, languageClassName, isPrompt }: CodePanelProps) {
 
   const blockClass = isPrompt ? 'code-block' : 'snippet-block';
   const copyClass = isPrompt ? 'code-copy' : 'snippet-copy';
+
+  if (isPrompt) {
+    const trimmedCode = code.replace(/\n$/, '');
+    const firstLine = trimmedCode.split(/\r?\n/, 1)[0] ?? trimmedCode;
+
+    return (
+      <div className="code-block code-block--prompt" data-expanded={expanded ? 'true' : 'false'}>
+        <div className="code-head">
+          <span className="code-label">{headerLabel}</span>
+          <div className="code-head-actions">
+            <button
+              className="prompt-state-toggle"
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((open) => !open)}
+            >
+              {expanded ? (
+                <>
+                  <span>Hide</span>
+                  <LuChevronUp className="code-copy-icon" aria-hidden="true" />
+                </>
+              ) : (
+                <>
+                  <span>Expand</span>
+                  <LuChevronDown className="code-copy-icon" aria-hidden="true" />
+                </>
+              )}
+            </button>
+            <button
+              className={`${copyClass}${copied ? ' is-copied' : ''}`}
+              type="button"
+              onClick={() => void copy()}
+            >
+              {copied ? (
+                <LuCheck className="code-copy-icon" aria-hidden="true" />
+              ) : (
+                <LuCopy className="code-copy-icon" aria-hidden="true" />
+              )}
+              <span>{label}</span>
+            </button>
+          </div>
+        </div>
+
+        {!expanded && (
+          <button
+            type="button"
+            className="prompt-preview-box"
+            aria-expanded={false}
+            onClick={() => setExpanded(true)}
+          >
+            <span className="prompt-preview-line">{firstLine}</span>
+            <span className="prompt-preview-hint">Click to read full prompt</span>
+          </button>
+        )}
+
+        <pre className="prompt-full-pre" aria-hidden={!expanded}>
+          <code className={languageClassName || undefined}>{code}</code>
+        </pre>
+      </div>
+    );
+  }
 
   return (
     <div className={blockClass}>
@@ -661,6 +724,8 @@ export function App() {
             <div className="doc-foot-links">
               <a href="/">Overview</a>
               <a href="/dashboard/">Console</a>
+              <a href="/privacy">Privacy</a>
+              <a href="/terms">Terms</a>
             </div>
           </footer>
         </div>

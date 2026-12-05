@@ -159,6 +159,8 @@ describe('page routes', () => {
       { url: '/', token: PAGE_TOKENS.site },
       { url: '/login', token: PAGE_TOKENS.site },
       { url: '/signup', token: PAGE_TOKENS.site },
+      { url: '/privacy', token: PAGE_TOKENS.site },
+      { url: '/terms', token: PAGE_TOKENS.site },
       { url: '/dashboard/', token: PAGE_TOKENS.console },
       { url: '/dashboard/guide', token: PAGE_TOKENS.guide },
     ];

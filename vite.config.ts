@@ -15,6 +15,8 @@ function cleanPaths(): Plugin {
     '/': '/index.html',
     '/login': '/index.html',
     '/signup': '/index.html',
+    '/privacy': '/index.html',
+    '/terms': '/index.html',
     '/dashboard': '/dashboard/index.html',
     '/dashboard/': '/dashboard/index.html',
     '/dashboard/guide': '/dashboard/guide/index.html',

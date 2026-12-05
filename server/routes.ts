@@ -150,6 +150,8 @@ function registerPages(app: FastifyInstance, pages: PageEntries): void {
   app.get('/', async (_request, reply) => sendPage(reply, pages.site));
   app.get('/login', async (_request, reply) => sendPage(reply, pages.site));
   app.get('/signup', async (_request, reply) => sendPage(reply, pages.site));
+  app.get('/privacy', async (_request, reply) => sendPage(reply, pages.site));
+  app.get('/terms', async (_request, reply) => sendPage(reply, pages.site));
 
   app.get('/dashboard', async (_request, reply) =>
     reply.headers(pageHeaders()).redirect('/dashboard/', 302),
