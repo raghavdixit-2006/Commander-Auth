@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { LoginPage, SignupPage } from './AuthPages.js';
 import { useDocumentTitle, useReveal, useSession } from './hooks.js';
 import { Landing } from './Landing.js';
+import { PrivacyPage, TermsPage } from './LegalPages.js';
 import { SiteFooter, SiteHeader } from './SiteChrome.js';
 
 function LandingPage() {
@@ -49,6 +50,8 @@ export function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>

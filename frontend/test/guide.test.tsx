@@ -71,6 +71,44 @@ describe('guide renderer', () => {
     expect(button?.textContent).toBe('Copied');
   });
 
+  it('collapses the AI coding assistant prompt into a clickable box showing only the first line until clicked', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+
+    await renderGuide();
+
+    const promptBlock = container.querySelector<HTMLElement>('.code-block--prompt');
+    const previewButton = container.querySelector<HTMLButtonElement>('.prompt-preview-box');
+    const firstChapter = container.querySelector<HTMLElement>('.doc-chapter');
+
+    expect(firstChapter?.id).toBe('ai-coding-assistant-prompt');
+    expect(promptBlock?.getAttribute('data-expanded')).toBe('false');
+    expect(previewButton).not.toBeNull();
+    expect(previewButton?.textContent).toContain(
+      'You are adding email OTP (one-time passcode) verification to my application using Commander Auth as the verification provider.',
+    );
+    expect(previewButton?.textContent).not.toContain('ROLE OF COMMANDER AUTH');
+
+    await act(async () => {
+      previewButton?.click();
+    });
+
+    expect(promptBlock?.getAttribute('data-expanded')).toBe('true');
+    expect(container.querySelector('.prompt-preview-box')).toBeNull();
+    expect(container.querySelector('.prompt-full-pre')?.textContent).toContain(
+      'ROLE OF COMMANDER AUTH',
+    );
+
+    const toggleButton = container.querySelector<HTMLButtonElement>('.prompt-state-toggle');
+    expect(toggleButton?.textContent).toBe('Hide');
+
+    await act(async () => {
+      toggleButton?.click();
+    });
+
+    expect(promptBlock?.getAttribute('data-expanded')).toBe('false');
+    expect(container.querySelector('.prompt-preview-box')).not.toBeNull();
+  });
+
   it('keeps the brand link on the landing page when the session probe fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
 

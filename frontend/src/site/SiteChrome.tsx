@@ -3,7 +3,7 @@ import { BrandMark } from '../shared/BrandMark.js';
 import { TopNav, type TopNavAction, type TopNavLink } from '../shared/TopNav.js';
 import '../shared/top-nav.css';
 
-export type SiteHeaderPage = 'home' | 'login' | 'signup' | 'not-found';
+export type SiteHeaderPage = 'home' | 'login' | 'signup' | 'privacy' | 'terms' | 'not-found';
 
 interface HeaderProps {
   signedIn: boolean;
@@ -29,6 +29,22 @@ const HEADER_META: Record<SiteHeaderPage, { sectionTitle?: string; links: TopNav
     sectionTitle: 'Create account',
     links: [
       { label: 'Overview', href: '/' },
+      { label: 'User guide', href: '/dashboard/guide' },
+    ],
+  },
+  privacy: {
+    sectionTitle: 'Privacy policy',
+    links: [
+      { label: 'Overview', href: '/' },
+      { label: 'Terms of service', href: '/terms' },
+      { label: 'User guide', href: '/dashboard/guide' },
+    ],
+  },
+  terms: {
+    sectionTitle: 'Terms of service',
+    links: [
+      { label: 'Overview', href: '/' },
+      { label: 'Privacy policy', href: '/privacy' },
       { label: 'User guide', href: '/dashboard/guide' },
     ],
   },
@@ -90,6 +106,8 @@ export function SiteFooter() {
           <a href="/dashboard/guide">User guide</a>
           <a href="/login">Sign in</a>
           <a href="/signup">Create account</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
         </nav>
 
         <p className="footer-note">© 2026 Commander Auth</p>
