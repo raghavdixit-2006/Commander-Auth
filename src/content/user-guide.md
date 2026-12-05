@@ -619,7 +619,7 @@ Match my project's existing framework conventions, folder structure, validation 
 
 ### Base URL and authentication
 
-Send server-to-server API requests directly to **`https://commander-auth.onrender.com`** (the frontend web host also proxies `/v1/*` and `/docs` at [https://commander-auth.vercel.app](https://commander-auth.vercel.app)). Authenticate every API request with one of the following headers:
+Send server-to-server API requests directly to **`https://commander-auth.onrender.com`** (the frontend web host also proxies `/v1/*` at [https://commander-auth.vercel.app](https://commander-auth.vercel.app)). Authenticate every API request with one of the following headers:
 
 ```text
 Authorization: Bearer cauth_live_...
@@ -631,15 +631,13 @@ Or for integrations that restrict `Authorization` header customization:
 X-API-Key: cauth_live_...
 ```
 
-| Surface                  | Live URL                                                                                                                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API Base URL             | `https://commander-auth.onrender.com`                                                                                                                                                       |
-| Web Console              | [https://commander-auth.vercel.app/dashboard/](https://commander-auth.vercel.app/dashboard/)                                                                                                |
-| Sign up / Sign in        | [https://commander-auth.vercel.app/signup](https://commander-auth.vercel.app/signup) · [https://commander-auth.vercel.app/login](https://commander-auth.vercel.app/login)                   |
-| User Guide               | [https://commander-auth.vercel.app/dashboard/guide](https://commander-auth.vercel.app/dashboard/guide)                                                                                      |
-| Interactive OpenAPI Docs | [https://commander-auth.vercel.app/docs](https://commander-auth.vercel.app/docs) · [https://commander-auth.onrender.com/docs](https://commander-auth.onrender.com/docs)                     |
-| OpenAPI JSON Spec        | [https://commander-auth.vercel.app/docs/json](https://commander-auth.vercel.app/docs/json) · [https://commander-auth.onrender.com/docs/json](https://commander-auth.onrender.com/docs/json) |
-| Health / Readiness Probe | `GET https://commander-auth.onrender.com/health/live` · [https://commander-auth.onrender.com/health/ready](https://commander-auth.onrender.com/health/ready)                                |
+| Surface                  | Live URL                                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API Base URL             | `https://commander-auth.onrender.com`                                                                                                                                     |
+| Web Console              | [https://commander-auth.vercel.app/dashboard/](https://commander-auth.vercel.app/dashboard/)                                                                              |
+| Sign up / Sign in        | [https://commander-auth.vercel.app/signup](https://commander-auth.vercel.app/signup) · [https://commander-auth.vercel.app/login](https://commander-auth.vercel.app/login) |
+| User Guide               | [https://commander-auth.vercel.app/dashboard/guide](https://commander-auth.vercel.app/dashboard/guide)                                                                    |
+| Health / Readiness Probe | `GET https://commander-auth.onrender.com/health/live` · [https://commander-auth.onrender.com/health/ready](https://commander-auth.onrender.com/health/ready)              |
 
 ### Generate a code
 
@@ -903,5 +901,3 @@ Note that an API key created using `keys:manage` can only be granted scopes that
 | `429 RATE_LIMITED`                                                      | Cooldown (< 30s), max resends (> 3), or tenant/IP/recipient quota reached | Read `retry-after` seconds from the response header and disable retries until the cooldown completes.        |
 | Recipient reports missing email while console shows `SENT`              | Outbound carrier accepted the message; filtered by recipient inbox        | Ask the recipient to check Spam/Junk or corporate quarantine; verify sender name/branding looks trustworthy. |
 | Delivery shows `DEAD` in console **Deliveries**                         | Outbound provider rejected recipient address or bounced permanently       | Inspect `lastError` in the delivery row to resolve recipient address issues or domain deliverability blocks. |
-
-For interactive endpoint schemas and live OpenAPI specifications, visit [https://commander-auth.vercel.app/docs](https://commander-auth.vercel.app/docs) ([OpenAPI JSON](https://commander-auth.vercel.app/docs/json)) or directly on the API host at [https://commander-auth.onrender.com/docs](https://commander-auth.onrender.com/docs).

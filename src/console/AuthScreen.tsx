@@ -91,7 +91,6 @@ export function AuthScreen({
         links={[
           { label: 'Overview', href: '/' },
           { label: 'User guide', href: '/dashboard/guide' },
-          { label: 'API reference', href: '/docs', external: true },
         ]}
         actions={[{ label: 'Create account', href: '/signup', variant: 'primary' }]}
       />

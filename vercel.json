@@ -6,14 +6,6 @@
       "destination": "https://commander-auth.onrender.com/v1/:path*"
     },
     {
-      "source": "/docs",
-      "destination": "https://commander-auth.onrender.com/docs"
-    },
-    {
-      "source": "/docs/:path*",
-      "destination": "https://commander-auth.onrender.com/docs/:path*"
-    },
-    {
       "source": "/login",
       "destination": "/index.html"
     },

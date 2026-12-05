@@ -16,7 +16,6 @@ const HEADER_META: Record<SiteHeaderPage, { sectionTitle?: string; links: TopNav
       { label: 'How it works', href: '#how' },
       { label: 'Platform', href: '#platform' },
       { label: 'User guide', href: '/dashboard/guide' },
-      { label: 'API reference', href: '/docs', external: true },
     ],
   },
   login: {
@@ -24,7 +23,6 @@ const HEADER_META: Record<SiteHeaderPage, { sectionTitle?: string; links: TopNav
     links: [
       { label: 'Overview', href: '/' },
       { label: 'User guide', href: '/dashboard/guide' },
-      { label: 'API reference', href: '/docs', external: true },
     ],
   },
   signup: {
@@ -32,7 +30,6 @@ const HEADER_META: Record<SiteHeaderPage, { sectionTitle?: string; links: TopNav
     links: [
       { label: 'Overview', href: '/' },
       { label: 'User guide', href: '/dashboard/guide' },
-      { label: 'API reference', href: '/docs', external: true },
     ],
   },
   'not-found': {
@@ -40,7 +37,6 @@ const HEADER_META: Record<SiteHeaderPage, { sectionTitle?: string; links: TopNav
     links: [
       { label: 'Overview', href: '/' },
       { label: 'User guide', href: '/dashboard/guide' },
-      { label: 'API reference', href: '/docs', external: true },
     ],
   },
 };
@@ -91,7 +87,6 @@ export function SiteFooter() {
         </div>
 
         <nav className="footer-links" aria-label="Footer">
-          <a href="/docs">API docs</a>
           <a href="/dashboard/guide">User guide</a>
           <a href="/login">Sign in</a>
           <a href="/signup">Create account</a>
