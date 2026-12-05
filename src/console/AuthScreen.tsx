@@ -1,4 +1,9 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import {
+  clearOAuthErrorFromUrl,
+  OAuthButtons,
+  readOAuthErrorFromUrl,
+} from '../shared/OAuthButtons.js';
 import { TopNav } from '../shared/TopNav.js';
 import '../shared/top-nav.css';
 
@@ -25,12 +30,13 @@ export function AuthScreen({
   const [password, setPassword] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [keyVisible, setKeyVisible] = useState(false);
-  const [sessionError, setSessionError] = useState(sessionNotice);
+  const [sessionError, setSessionError] = useState(() => readOAuthErrorFromUrl() || sessionNotice);
   const [keyError, setKeyError] = useState(keyNotice);
   const [busy, setBusy] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    clearOAuthErrorFromUrl();
     const timer = window.setTimeout(() => emailRef.current?.focus(), 30);
     return () => window.clearTimeout(timer);
   }, []);
@@ -124,8 +130,10 @@ export function AuthScreen({
             <p className="eyebrow">Sign in</p>
             <h2>Welcome back</h2>
             <p className="auth-sub">
-              Sign in with your email and password, or paste a tenant API key.
+              Continue with Google, GitHub, email and password, or paste a tenant API key.
             </p>
+
+            <OAuthButtons intent="login" />
 
             <form id="sessionForm" className="auth-form" noValidate onSubmit={submitSession}>
               <div className="field">
