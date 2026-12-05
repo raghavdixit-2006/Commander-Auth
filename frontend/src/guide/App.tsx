@@ -399,7 +399,7 @@ export function App() {
         brandHref={brandHref}
         brandAriaLabel="Commander Auth home"
         sectionTitle="User guide"
-        links={[{ label: 'API reference', href: '/docs', external: true }]}
+        links={[]}
         actions={[{ label: 'Back to console', href: '/dashboard/', variant: 'primary' }]}
       />
 
@@ -660,7 +660,6 @@ export function App() {
             <span>Commander Auth · Multi-tenant email OTP infrastructure</span>
             <div className="doc-foot-links">
               <a href="/">Overview</a>
-              <a href="/docs">API reference</a>
               <a href="/dashboard/">Console</a>
             </div>
           </footer>

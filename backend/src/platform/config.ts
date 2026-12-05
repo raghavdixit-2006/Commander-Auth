@@ -96,7 +96,7 @@ const envSchema = z
     // production if the documentation should not be public.
     OPENAPI_ENABLED: z
       .enum(['true', 'false'])
-      .default('true')
+      .default('false')
       .transform((value) => value === 'true'),
     // Browser origins allowed to call the API cross-origin, comma separated.
     // Supports an exact origin (https://app.example.com) or a subdomain

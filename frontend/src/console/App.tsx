@@ -581,7 +581,6 @@ export function App() {
             links={[
               { label: 'Overview', href: '/' },
               { label: 'User guide', href: '/dashboard/guide' },
-              { label: 'API reference', href: '/docs', external: true },
             ]}
             actions={[
               {
