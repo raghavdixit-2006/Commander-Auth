@@ -2,6 +2,56 @@
 
 Commander Auth provides email one-time passcode (OTP) verification as a clean, multi-tenant API. Your application requests and verifies codes from its backend while Commander Auth handles code generation, expiry, attempt limits, rate limiting, and branded email delivery.
 
+## AI coding assistant prompt
+
+Pass the full block below to your coding assistant alongside your repository (replace `https://commander-auth.onrender.com` only if you run a custom API domain):
+
+```prompt
+You are adding email OTP (one-time passcode) verification to my application using Commander Auth as the verification provider.
+
+ROLE OF COMMANDER AUTH
+My backend asks Commander Auth to send a 6-digit code to a user's email address. The user types that code into my UI, and my backend sends it back to Commander Auth for verification. Commander Auth never exposes the plaintext code in any HTTP response.
+
+ENVIRONMENT CONFIGURATION
+- Base URL: https://commander-auth.onrender.com
+- API key: read from the server environment variable CAUTH_API_KEY
+- Send JSON requests with header: Authorization: Bearer <CAUTH_API_KEY>
+- Strictly keep credentials on the server. Never expose CAUTH_API_KEY in client bundles, mobile apps, or public repositories.
+
+API CONTRACT (use these exact endpoints, fields, and statuses)
+1. POST /v1/otp/generate
+   Body: {"email":"user@example.com","metadata":{"userId":"abc"}}
+   metadata is optional and all values must be strings.
+   201 response: {"id":"<uuid>","status":"PENDING","attempts":0,"maxAttempts":5,"resendCount":0,"expiresAt":"<iso>","verifiedAt":null,"createdAt":"<iso>"}
+   Store id (as verificationId) and the target email inside the user's server-side session or signed server token; never expose verificationId as an editable client input.
+2. POST /v1/otp/verify
+   Body: {"verificationId":"<uuid>","code":"123456"}
+   200 response: {"id":"<uuid>","status":"VERIFIED","attempts":1,"maxAttempts":5,"resendCount":0,"expiresAt":"<iso>","verifiedAt":"<iso>","createdAt":"<iso>","attemptsRemaining":4}
+   401 INVALID_CODE means the submitted code did not match; detail describes remaining attempts.
+3. POST /v1/otp/resend
+   Body: {"verificationId":"<uuid>"}
+   Returns 200 with the refreshed verification object.
+4. GET /v1/otp/verifications/<id>
+   Returns the current verification status.
+
+PRODUCTION RULES
+- Invoke Commander Auth exclusively from backend routes or server actions.
+- Never log six-digit codes or Authorization headers.
+- Challenges expire in 5 minutes and allow 5 wrong guesses before invalidation.
+- Resends enforce a 30-second cooldown and a limit of 3 per verification; resending invalidates all earlier codes.
+- Send an Idempotency-Key header (8-128 chars from A-Z a-z 0-9 . _ : -) on generate and resend for each distinct user attempt.
+- Errors follow RFC 9457 application/problem+json. Branch strictly on the machine-readable code field, never detail text.
+- Handle 429 RATE_LIMITED using the retry-after header (seconds).
+- Handle 410 VERIFICATION_EXPIRED, 409 VERIFICATION_NOT_ACTIVE, and 429 TOO_MANY_ATTEMPTS by clearing pending session state and prompting a fresh challenge.
+
+DELIVERABLES
+1. A server-side OTP client module with request timeouts and structured RFC 9457 error parsing.
+2. Backend routes/handlers for sending, verifying (persisting verified status on success), and resending codes using session-bound verificationId.
+3. Accessible frontend code-entry UX with numeric/one-time-code hints, a 30-second resend countdown, a 3-resend cap, and clear error messaging.
+
+Match my project's existing framework conventions, folder structure, validation library, and logging setup without inventing extra endpoints or schema fields.
+```
+
 ## Overview
 
 Email verification works as a short handshake between your user, your application backend, and Commander Auth. Keep every API call behind your server boundary so your API keys and verification state remain trusted.
@@ -564,56 +614,6 @@ Give end users a fast, accessible code-entry experience:
 - **Visible expiry & resend timer:** Start a **30-second** countdown immediately after sending before enabling **Resend code**, and disable resend once 3 resends have been used (`resendCount >= 3`).
 - **Clear alert announcements:** Display validation and `INVALID_CODE` messages inside a `role="alert"` region so screen readers announce remaining attempts immediately.
 - **No auto-leakage:** Never echo the email address back unnecessarily after unauthenticated errors; show generic instructions until ownership is verified.
-
-### AI coding assistant prompt
-
-Pass the full block below to your coding assistant alongside your repository (replace `https://commander-auth.onrender.com` only if you run a custom API domain):
-
-```prompt
-You are adding email OTP (one-time passcode) verification to my application using Commander Auth as the verification provider.
-
-ROLE OF COMMANDER AUTH
-My backend asks Commander Auth to send a 6-digit code to a user's email address. The user types that code into my UI, and my backend sends it back to Commander Auth for verification. Commander Auth never exposes the plaintext code in any HTTP response.
-
-ENVIRONMENT CONFIGURATION
-- Base URL: https://commander-auth.onrender.com
-- API key: read from the server environment variable CAUTH_API_KEY
-- Send JSON requests with header: Authorization: Bearer <CAUTH_API_KEY>
-- Strictly keep credentials on the server. Never expose CAUTH_API_KEY in client bundles, mobile apps, or public repositories.
-
-API CONTRACT (use these exact endpoints, fields, and statuses)
-1. POST /v1/otp/generate
-   Body: {"email":"user@example.com","metadata":{"userId":"abc"}}
-   metadata is optional and all values must be strings.
-   201 response: {"id":"<uuid>","status":"PENDING","attempts":0,"maxAttempts":5,"resendCount":0,"expiresAt":"<iso>","verifiedAt":null,"createdAt":"<iso>"}
-   Store id (as verificationId) and the target email inside the user's server-side session or signed server token; never expose verificationId as an editable client input.
-2. POST /v1/otp/verify
-   Body: {"verificationId":"<uuid>","code":"123456"}
-   200 response: {"id":"<uuid>","status":"VERIFIED","attempts":1,"maxAttempts":5,"resendCount":0,"expiresAt":"<iso>","verifiedAt":"<iso>","createdAt":"<iso>","attemptsRemaining":4}
-   401 INVALID_CODE means the submitted code did not match; detail describes remaining attempts.
-3. POST /v1/otp/resend
-   Body: {"verificationId":"<uuid>"}
-   Returns 200 with the refreshed verification object.
-4. GET /v1/otp/verifications/<id>
-   Returns the current verification status.
-
-PRODUCTION RULES
-- Invoke Commander Auth exclusively from backend routes or server actions.
-- Never log six-digit codes or Authorization headers.
-- Challenges expire in 5 minutes and allow 5 wrong guesses before invalidation.
-- Resends enforce a 30-second cooldown and a limit of 3 per verification; resending invalidates all earlier codes.
-- Send an Idempotency-Key header (8-128 chars from A-Z a-z 0-9 . _ : -) on generate and resend for each distinct user attempt.
-- Errors follow RFC 9457 application/problem+json. Branch strictly on the machine-readable code field, never detail text.
-- Handle 429 RATE_LIMITED using the retry-after header (seconds).
-- Handle 410 VERIFICATION_EXPIRED, 409 VERIFICATION_NOT_ACTIVE, and 429 TOO_MANY_ATTEMPTS by clearing pending session state and prompting a fresh challenge.
-
-DELIVERABLES
-1. A server-side OTP client module with request timeouts and structured RFC 9457 error parsing.
-2. Backend routes/handlers for sending, verifying (persisting verified status on success), and resending codes using session-bound verificationId.
-3. Accessible frontend code-entry UX with numeric/one-time-code hints, a 30-second resend countdown, a 3-resend cap, and clear error messaging.
-
-Match my project's existing framework conventions, folder structure, validation library, and logging setup without inventing extra endpoints or schema fields.
-```
 
 ## API reference
 
