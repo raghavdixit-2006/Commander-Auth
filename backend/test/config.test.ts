@@ -195,4 +195,30 @@ describe('loadConfig', () => {
       expect((error as ConfigError).issues.join('\n')).toContain('DATABASE_URL');
     }
   });
+
+  it('requires paired OAuth client credentials when set', () => {
+    expect(() => loadConfig({ ...validEnv, GOOGLE_CLIENT_ID: 'gid' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...validEnv, GOOGLE_CLIENT_SECRET: 'gsec' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...validEnv, GITHUB_CLIENT_ID: 'ghid' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...validEnv, GITHUB_CLIENT_SECRET: 'ghsec' })).toThrow(ConfigError);
+
+    const parsed = loadConfig({
+      ...validEnv,
+      CONSOLE_PUBLIC_URL: 'https://console.example.com/',
+      GOOGLE_CLIENT_ID: 'gid',
+      GOOGLE_CLIENT_SECRET: 'gsec',
+      GITHUB_CLIENT_ID: 'ghid',
+      GITHUB_CLIENT_SECRET: 'ghsec',
+    });
+
+    expect(parsed.CONSOLE_PUBLIC_URL).toBe('https://console.example.com');
+    expect(parsed.GOOGLE_CLIENT_ID).toBe('gid');
+    expect(parsed.GITHUB_CLIENT_ID).toBe('ghid');
+  });
+
+  it('rejects invalid CONSOLE_PUBLIC_URL values', () => {
+    expect(() =>
+      loadConfig({ ...validEnv, CONSOLE_PUBLIC_URL: 'https://console.example.com/path' }),
+    ).toThrow(ConfigError);
+  });
 });

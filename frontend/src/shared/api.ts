@@ -18,12 +18,14 @@ export interface ProblemPayload {
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly retryAfterSeconds: number | undefined;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, retryAfterSeconds?: number) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -111,11 +113,17 @@ export class ApiClient {
     if (!response.ok) {
       const problem =
         typeof payload === 'object' && payload !== null ? (payload as ProblemPayload) : null;
+      const retryHeader = response.headers.get('retry-after');
+      const parsedRetry =
+        retryHeader !== null && /^\d+$/.test(retryHeader.trim())
+          ? Number.parseInt(retryHeader.trim(), 10)
+          : undefined;
 
       throw new ApiError(
         response.status,
         typeof problem?.code === 'string' ? problem.code : 'REQUEST_FAILED',
         describeError(payload, `The request failed (${response.status}).`),
+        parsedRetry,
       );
     }
 

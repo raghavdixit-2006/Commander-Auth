@@ -5,7 +5,11 @@ import Fastify from 'fastify';
 import { createAccountsModule } from './modules/accounts/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { createClientsModule } from './modules/clients/index.js';
-import { createNotificationReadModel } from './modules/notification/index.js';
+import {
+  createEmailProvider,
+  createNotificationReadModel,
+  renderOtpEmail,
+} from './modules/notification/index.js';
 import { createOtpModule } from './modules/otp/index.js';
 import { createProjectsModule } from './modules/projects/index.js';
 import { createUsageModule } from './modules/usage/index.js';
@@ -39,8 +43,17 @@ async function main(): Promise<void> {
   const clients = createClientsModule(database.db);
   const projects = createProjectsModule(database.db);
   const usage = createUsageModule({ db: database.db });
-  // Read-only: constructing this never starts a provider or a worker loop.
+  // Read-only notification history for console/API reads, plus a stateless
+  // transactional email sender for first-time account sign-up OTPs.
   const notifications = createNotificationReadModel(database.db);
+  const signupEmailProvider = createEmailProvider({
+    provider: config.EMAIL_PROVIDER,
+    fromEmail: config.EMAIL_FROM,
+    fromName: config.EMAIL_FROM_NAME,
+    mailpitApiUrl: config.MAILPIT_API_URL,
+    ...(config.RESEND_API_KEY !== undefined ? { resendApiKey: config.RESEND_API_KEY } : {}),
+    ...(config.BREVO_API_KEY !== undefined ? { brevoApiKey: config.BREVO_API_KEY } : {}),
+  });
 
   const accounts = createAccountsModule({
     db: database.db,
@@ -55,6 +68,42 @@ async function main(): Promise<void> {
     },
     projects: {
       createDefault: (clientId) => projects.service.createDefault(clientId),
+    },
+    otp: {
+      hmacSecret: config.OTP_HMAC_SECRET,
+      ttlSeconds: config.OTP_TTL_SECONDS,
+      maxAttempts: config.OTP_MAX_ATTEMPTS,
+      resendCooldownSeconds: config.OTP_RESEND_COOLDOWN_SECONDS,
+      maxResends: config.OTP_MAX_RESENDS,
+      sendVerificationEmail: async ({ email, code, expiresAt }) => {
+        const rendered = renderOtpEmail({
+          code,
+          expiresAt,
+          brand: { name: config.EMAIL_FROM_NAME },
+        });
+        await signupEmailProvider.send({ to: email, ...rendered });
+      },
+    },
+    oauth: {
+      stateSecret: config.OTP_HMAC_SECRET,
+      ...(config.CONSOLE_PUBLIC_URL !== undefined ? { publicUrl: config.CONSOLE_PUBLIC_URL } : {}),
+      trustedOrigins: config.TRUSTED_ORIGINS,
+      ...(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET
+        ? {
+            google: {
+              clientId: config.GOOGLE_CLIENT_ID,
+              clientSecret: config.GOOGLE_CLIENT_SECRET,
+            },
+          }
+        : {}),
+      ...(config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET
+        ? {
+            github: {
+              clientId: config.GITHUB_CLIENT_ID,
+              clientSecret: config.GITHUB_CLIENT_SECRET,
+            },
+          }
+        : {}),
     },
     trustedOrigins: config.TRUSTED_ORIGINS,
     onError: (error, context) =>

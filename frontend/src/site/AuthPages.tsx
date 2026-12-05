@@ -1,8 +1,23 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { LuCheck } from 'react-icons/lu';
 import { ApiClient, ApiError } from '../shared/api.js';
+import {
+  clearOAuthErrorFromUrl,
+  OAuthButtons,
+  readOAuthErrorFromUrl,
+} from '../shared/OAuthButtons.js';
 import { Orb } from '../shared/Orb.js';
 import { SiteHeader } from './SiteChrome.js';
+
+interface PendingSignupChallenge {
+  status: 'VERIFICATION_REQUIRED';
+  verificationId: string;
+  email: string;
+  expiresAt: string;
+  resendCooldownSeconds: number;
+  maxAttempts: number;
+  maxResends: number;
+}
 
 const api = new ApiClient();
 
@@ -98,8 +113,12 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(readOAuthErrorFromUrl);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    clearOAuthErrorFromUrl();
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -153,7 +172,9 @@ export function LoginPage() {
     >
       <p className="kicker">Welcome back</p>
       <h1>Sign in</h1>
-      <p className="auth-sub">Use the email and password you signed up with.</p>
+      <p className="auth-sub">Use Google, GitHub, or the email you signed up with.</p>
+
+      <OAuthButtons intent="login" />
 
       <form className="auth-form" id="loginForm" noValidate onSubmit={submit}>
         <div className="field">
@@ -214,8 +235,43 @@ export function SignupPage() {
   const [companyName, setCompanyName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(readOAuthErrorFromUrl);
   const [busy, setBusy] = useState(false);
+
+  const [challenge, setChallenge] = useState<PendingSignupChallenge | null>(null);
+  const [code, setCode] = useState('');
+  const [verifyError, setVerifyError] = useState('');
+  const [infoNotice, setInfoNotice] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendBusy, setResendBusy] = useState(false);
+  const codeInputRef = useRef<HTMLInputElement>(null);
+
+  const activeVerificationId = challenge?.verificationId;
+
+  useEffect(() => {
+    clearOAuthErrorFromUrl();
+  }, []);
+
+  useEffect(() => {
+    if (activeVerificationId === undefined) {
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => codeInputRef.current?.focus(), 30);
+    return () => window.clearTimeout(timer);
+  }, [activeVerificationId]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) {
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -241,8 +297,16 @@ export function SignupPage() {
     setBusy(true);
 
     try {
-      await api.request('/v1/console/auth/signup', { method: 'POST', body });
-      window.location.assign('/dashboard/');
+      const result = await api.request<PendingSignupChallenge>('/v1/console/auth/signup', {
+        method: 'POST',
+        body,
+      });
+      setChallenge(result);
+      setCode('');
+      setVerifyError('');
+      setInfoNotice(`We sent a 6-digit verification code to ${result.email}.`);
+      setResendCooldown(result.resendCooldownSeconds);
+      setBusy(false);
     } catch (requestError) {
       setError(
         requestError instanceof Error ? requestError.message : 'Could not create the account.',
@@ -251,27 +315,192 @@ export function SignupPage() {
     }
   }
 
+  async function submitVerification(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+
+    if (challenge === null) {
+      return;
+    }
+
+    setVerifyError('');
+    const cleaned = code.trim();
+
+    if (!/^\d{6}$/.test(cleaned)) {
+      setVerifyError('Enter the 6-digit verification code sent to your email.');
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await api.request('/v1/console/auth/signup/verify', {
+        method: 'POST',
+        body: { verificationId: challenge.verificationId, code: cleaned },
+      });
+      window.location.assign('/dashboard/');
+    } catch (requestError) {
+      setVerifyError(
+        requestError instanceof Error ? requestError.message : 'Could not verify the code.',
+      );
+      setBusy(false);
+    }
+  }
+
+  async function handleResend(): Promise<void> {
+    if (challenge === null || busy || resendBusy || resendCooldown > 0) {
+      return;
+    }
+
+    setVerifyError('');
+    setResendBusy(true);
+
+    try {
+      const refreshed = await api.request<PendingSignupChallenge>(
+        '/v1/console/auth/signup/resend',
+        {
+          method: 'POST',
+          body: { verificationId: challenge.verificationId },
+        },
+      );
+      setChallenge(refreshed);
+      setCode('');
+      setInfoNotice(`A new 6-digit verification code was sent to ${refreshed.email}.`);
+      setResendCooldown(refreshed.resendCooldownSeconds);
+    } catch (requestError) {
+      if (
+        requestError instanceof ApiError &&
+        requestError.status === 429 &&
+        requestError.retryAfterSeconds !== undefined &&
+        requestError.retryAfterSeconds > 0
+      ) {
+        setResendCooldown(requestError.retryAfterSeconds);
+      }
+
+      setVerifyError(
+        requestError instanceof Error ? requestError.message : 'Could not resend the code.',
+      );
+    } finally {
+      setResendBusy(false);
+    }
+  }
+
+  function resetToDetails(): void {
+    setChallenge(null);
+    setCode('');
+    setVerifyError('');
+    setInfoNotice('');
+    setResendCooldown(0);
+    setBusy(false);
+    setError('');
+  }
+
+  const signupHeadline = (
+    <>
+      Your first code
+      <br />
+      is a minute away.
+    </>
+  );
+  const signupPoints = [
+    'Verify your email with a 6-digit code, or continue with Google or GitHub.',
+    'Several organizations per account, with a switcher.',
+    'Keys are shown once and stored only as a hash.',
+  ];
+
+  if (challenge !== null) {
+    return (
+      <AuthLayout
+        page="signup"
+        kicker="Start here"
+        headline={signupHeadline}
+        lede="Create an organization, get a starter project, and copy an API key. No setup call, no sales form."
+        points={signupPoints}
+      >
+        <p className="kicker">Verify email</p>
+        <h1>Check your inbox</h1>
+        <p className="auth-sub">
+          Enter the 6-digit code sent to <strong>{challenge.email}</strong> to finish creating your
+          workspace.
+        </p>
+
+        {infoNotice !== '' && verifyError === '' ? (
+          <p className="form-info" role="status">
+            {infoNotice}
+          </p>
+        ) : null}
+
+        <form className="auth-form" id="verifySignupForm" noValidate onSubmit={submitVerification}>
+          <div className="field">
+            <label htmlFor="verifyCode">Verification code</label>
+            <input
+              ref={codeInputRef}
+              id="verifyCode"
+              name="code"
+              className="otp-input"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              placeholder="000000"
+              required
+              value={code}
+              onChange={(event) => {
+                setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
+              }}
+            />
+          </div>
+
+          <FormError message={verifyError} />
+
+          <button
+            className="button button--dark button--wide"
+            type="submit"
+            disabled={busy || resendBusy}
+          >
+            {busy ? 'Verifying code...' : 'Verify & create account'}
+          </button>
+        </form>
+
+        <div className="verify-actions">
+          <button
+            className="button-secondary"
+            type="button"
+            disabled={busy || resendBusy || resendCooldown > 0}
+            onClick={handleResend}
+          >
+            {resendBusy
+              ? 'Sending new code...'
+              : resendCooldown > 0
+                ? `Resend code in ${resendCooldown}s`
+                : 'Resend code'}
+          </button>
+          <button
+            className="button-link"
+            type="button"
+            disabled={busy || resendBusy}
+            onClick={resetToDetails}
+          >
+            Use a different email
+          </button>
+        </div>
+      </AuthLayout>
+    );
+  }
+
   return (
     <AuthLayout
       page="signup"
       kicker="Start here"
-      headline={
-        <>
-          Your first code
-          <br />
-          is a minute away.
-        </>
-      }
+      headline={signupHeadline}
       lede="Create an organization, get a starter project, and copy an API key. No setup call, no sales form."
-      points={[
-        'Email and password sign-in, no magic link to lose.',
-        'Several organizations per account, with a switcher.',
-        'Keys are shown once and stored only as a hash.',
-      ]}
+      points={signupPoints}
     >
       <p className="kicker">Create account</p>
       <h1>Start building</h1>
       <p className="auth-sub">You will be the owner of the first organization.</p>
+
+      <OAuthButtons intent="signup" />
 
       <form className="auth-form" id="signupForm" noValidate onSubmit={submit}>
         <div className="field">

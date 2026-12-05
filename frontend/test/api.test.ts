@@ -146,4 +146,22 @@ describe('ApiClient', () => {
       message: 'The request failed (502).',
     });
   });
+
+  it('parses integer retry-after headers onto ApiError.retryAfterSeconds', async () => {
+    installFetch();
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ code: 'RATE_LIMITED', detail: 'Slow down.' }), {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '24' },
+      }),
+    );
+
+    const client = new ApiClient();
+    const error = await client
+      .request('/v1/console/auth/signup/resend', { method: 'POST' })
+      .catch((reason) => reason);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).retryAfterSeconds).toBe(24);
+  });
 });
