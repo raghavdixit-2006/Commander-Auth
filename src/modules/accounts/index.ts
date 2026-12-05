@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { FastifyBaseLogger, FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
@@ -12,6 +13,7 @@ import { normalizeEmail } from '../../platform/email.js';
 import { AppError } from '../../platform/errors.js';
 import type { AppInstance } from '../../platform/fastify.js';
 import { readSessionToken } from './internal/cookies.js';
+import type { OAuthConfig } from './internal/oauth.js';
 import { hashPassword } from './internal/password.js';
 import { RedisAuthRateLimiter } from './internal/rate-limit.js';
 import { DrizzleAccountsRepository, DuplicateUserError } from './internal/repository.js';
@@ -26,6 +28,8 @@ export interface CreateAccountsModuleOptions {
   signupEnabled: boolean;
   organizations: AccountsServiceOptions['organizations'];
   projects: AccountsServiceOptions['projects'];
+  otp?: AccountsServiceOptions['otp'];
+  oauth?: OAuthConfig;
   /** Exact browser origins allowed to send cookie-authenticated writes. */
   trustedOrigins?: readonly string[];
   /** Used for login and sign-up rate limits. Omit in tests. */
@@ -63,9 +67,15 @@ export function createAccountsModule(options: CreateAccountsModuleOptions): Acco
     sessionTtlDays: options.sessionTtlDays,
     organizations: options.organizations,
     projects: options.projects,
+    ...(options.otp !== undefined ? { otp: options.otp } : {}),
     ...(rateLimit !== undefined ? { rateLimit } : {}),
     ...(options.onError !== undefined ? { onError: options.onError } : {}),
   });
+
+  const oauthConfig: OAuthConfig = options.oauth ?? {
+    stateSecret: options.otp?.hmacSecret ?? randomBytes(32).toString('hex'),
+    ...(options.trustedOrigins !== undefined ? { trustedOrigins: options.trustedOrigins } : {}),
+  };
 
   const resolveSession: SessionResolver = async (token) => {
     const session = await service.resolve(token);
@@ -119,6 +129,7 @@ export function createAccountsModule(options: CreateAccountsModuleOptions): Acco
         sessionTtlDays: options.sessionTtlDays,
         cookieSecure: options.cookieSecure,
         signupEnabled: options.signupEnabled,
+        oauth: oauthConfig,
       });
     },
   };
@@ -172,6 +183,7 @@ export async function createConsoleUser(
       emailNormalized,
       name,
       passwordHash: await hashPassword(input.password),
+      emailVerifiedAt: new Date(),
     });
   } catch (error) {
     if (error instanceof DuplicateUserError) {
@@ -191,10 +203,13 @@ export async function createConsoleUser(
   return { id: user.id, email: user.email, name: user.name };
 }
 
+export type { OAuthConfig, OAuthProviderCredentials, OAuthUserProfile } from './internal/oauth.js';
 export type {
   ConsoleView,
   OrganizationSummary,
   OrganizationWithRole,
+  PendingSignupChallenge,
   SignedIn,
+  SignupOtpEmailSender,
   UserProfile,
 } from './internal/service.js';

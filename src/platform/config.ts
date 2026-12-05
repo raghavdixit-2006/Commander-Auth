@@ -193,6 +193,35 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((value) => value === 'true'),
+    // Canonical public console origin used when building OAuth redirect URIs
+    // behind proxies. Falls back to the matching TRUSTED_ORIGINS entry or host.
+    CONSOLE_PUBLIC_URL: z
+      .preprocess(
+        (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+        z.string().optional(),
+      )
+      .transform((value, ctx): string | undefined => {
+        if (value === undefined) {
+          return undefined;
+        }
+
+        const origin = exactHttpOrigin(value.trim());
+
+        if (origin === null) {
+          ctx.addIssue({
+            code: 'custom',
+            message:
+              'CONSOLE_PUBLIC_URL must be an exact http(s) origin with no path, query, credentials, or wildcard',
+          });
+          return undefined;
+        }
+
+        return origin;
+      }),
+    GOOGLE_CLIENT_ID: optionalString,
+    GOOGLE_CLIENT_SECRET: optionalString,
+    GITHUB_CLIENT_ID: optionalString,
+    GITHUB_CLIENT_SECRET: optionalString,
     // HMAC pepper applied to API key secrets before storage. A leaked database
     // dump alone is then useless without this value. Rotating it invalidates
     // existing keys; bump API_KEY_PEPPER_VERSION at the same time.
@@ -273,6 +302,22 @@ const envSchema = z
         code: 'custom',
         path: ['RESEND_API_KEY'],
         message: 'RESEND_API_KEY is required when EMAIL_PROVIDER=resend',
+      });
+    }
+
+    if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [env.GOOGLE_CLIENT_ID ? 'GOOGLE_CLIENT_SECRET' : 'GOOGLE_CLIENT_ID'],
+        message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must both be configured together',
+      });
+    }
+
+    if (Boolean(env.GITHUB_CLIENT_ID) !== Boolean(env.GITHUB_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [env.GITHUB_CLIENT_ID ? 'GITHUB_CLIENT_SECRET' : 'GITHUB_CLIENT_ID'],
+        message: 'GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must both be configured together',
       });
     }
   });

@@ -1,9 +1,11 @@
 import type { FastifyRequest } from 'fastify';
 
 export const SESSION_COOKIE_NAME = 'cauth_session';
+export const OAUTH_STATE_COOKIE_NAME = 'cauth_oauth_state';
+const OAUTH_COOKIE_PATH = '/v1/console/auth/oauth';
 
-/** Reads the session cookie without pulling in a cookie plugin. */
-export function readSessionToken(request: FastifyRequest): string | null {
+/** Reads a named cookie from the incoming `Cookie` header without pulling in a plugin. */
+export function readCookie(request: FastifyRequest, cookieName: string): string | null {
   const header = request.headers.cookie;
 
   if (typeof header !== 'string' || header.length === 0) {
@@ -17,7 +19,7 @@ export function readSessionToken(request: FastifyRequest): string | null {
       continue;
     }
 
-    if (part.slice(0, separator).trim() !== SESSION_COOKIE_NAME) {
+    if (part.slice(0, separator).trim() !== cookieName) {
       continue;
     }
 
@@ -37,10 +39,21 @@ export function readSessionToken(request: FastifyRequest): string | null {
   return null;
 }
 
-function cookie(value: string, maxAgeSeconds: number, secure: boolean): string {
+/** Reads the session cookie without pulling in a cookie plugin. */
+export function readSessionToken(request: FastifyRequest): string | null {
+  return readCookie(request, SESSION_COOKIE_NAME);
+}
+
+function buildCookie(
+  name: string,
+  value: string,
+  maxAgeSeconds: number,
+  secure: boolean,
+  path: string,
+): string {
   const parts = [
-    `${SESSION_COOKIE_NAME}=${encodeURIComponent(value)}`,
-    'Path=/',
+    `${name}=${encodeURIComponent(value)}`,
+    `Path=${path}`,
     'HttpOnly',
     'SameSite=Lax',
     `Max-Age=${maxAgeSeconds}`,
@@ -54,9 +67,17 @@ function cookie(value: string, maxAgeSeconds: number, secure: boolean): string {
 }
 
 export function sessionCookie(token: string, maxAgeSeconds: number, secure: boolean): string {
-  return cookie(token, maxAgeSeconds, secure);
+  return buildCookie(SESSION_COOKIE_NAME, token, maxAgeSeconds, secure, '/');
 }
 
 export function clearSessionCookie(secure: boolean): string {
-  return cookie('', 0, secure);
+  return buildCookie(SESSION_COOKIE_NAME, '', 0, secure, '/');
+}
+
+export function oauthStateCookie(value: string, maxAgeSeconds: number, secure: boolean): string {
+  return buildCookie(OAUTH_STATE_COOKIE_NAME, value, maxAgeSeconds, secure, OAUTH_COOKIE_PATH);
+}
+
+export function clearOAuthStateCookie(secure: boolean): string {
+  return buildCookie(OAUTH_STATE_COOKIE_NAME, '', 0, secure, OAUTH_COOKIE_PATH);
 }

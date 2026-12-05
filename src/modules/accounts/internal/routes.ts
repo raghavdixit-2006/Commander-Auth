@@ -3,7 +3,28 @@ import { requireSession, type SessionGuard } from '../../../platform/auth-contex
 import { AppError } from '../../../platform/errors.js';
 import type { AppInstance } from '../../../platform/fastify.js';
 import { COOKIE_SECURITY, errorResponses } from '../../../platform/openapi.js';
-import { clearSessionCookie, readSessionToken, sessionCookie } from './cookies.js';
+import {
+  clearOAuthStateCookie,
+  clearSessionCookie,
+  OAUTH_STATE_COOKIE_NAME,
+  oauthStateCookie,
+  readCookie,
+  readSessionToken,
+  sessionCookie,
+} from './cookies.js';
+import {
+  createOAuthStateCookieValue,
+  exchangeOAuthCode,
+  generateOAuthAuthorization,
+  OAUTH_STATE_TTL_SECONDS,
+  type OAuthConfig,
+  OAuthExchangeError,
+  type OAuthIntent,
+  parseOAuthIntent,
+  parseOAuthProvider,
+  resolvePublicOrigin,
+  verifyOAuthStateCookieValue,
+} from './oauth.js';
 import type { AccountsService, ConsoleView, OrganizationWithRole, SignedIn } from './service.js';
 
 export interface AccountsRouteDependencies {
@@ -12,6 +33,7 @@ export interface AccountsRouteDependencies {
   sessionTtlDays: number;
   cookieSecure: boolean;
   signupEnabled: boolean;
+  oauth: OAuthConfig;
 }
 
 const userResponse: Record<string, unknown> = {
@@ -56,6 +78,28 @@ const consoleResponse: Record<string, unknown> = {
   },
 };
 
+const pendingSignupResponse: Record<string, unknown> = {
+  type: 'object',
+  required: [
+    'status',
+    'verificationId',
+    'email',
+    'expiresAt',
+    'resendCooldownSeconds',
+    'maxAttempts',
+    'maxResends',
+  ],
+  properties: {
+    status: { type: 'string', enum: ['VERIFICATION_REQUIRED'] },
+    verificationId: { type: 'string', format: 'uuid' },
+    email: { type: 'string', format: 'email' },
+    expiresAt: { type: 'string', format: 'date-time' },
+    resendCooldownSeconds: { type: 'integer', minimum: 0 },
+    maxAttempts: { type: 'integer', minimum: 1 },
+    maxResends: { type: 'integer', minimum: 0 },
+  },
+};
+
 const signupBody: Record<string, unknown> = {
   type: 'object',
   additionalProperties: false,
@@ -65,6 +109,25 @@ const signupBody: Record<string, unknown> = {
     email: { type: 'string', format: 'email' },
     password: { type: 'string', minLength: 10, maxLength: 200 },
     companyName: { type: 'string', minLength: 1, maxLength: 200 },
+  },
+};
+
+const verifySignupBody: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['verificationId', 'code'],
+  properties: {
+    verificationId: { type: 'string', format: 'uuid' },
+    code: { type: 'string', minLength: 6, maxLength: 6 },
+  },
+};
+
+const resendSignupBody: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['verificationId'],
+  properties: {
+    verificationId: { type: 'string', format: 'uuid' },
   },
 };
 
@@ -95,6 +158,14 @@ const organizationParams: Record<string, unknown> = {
   },
 };
 
+const oauthProviderParams: Record<string, unknown> = {
+  type: 'object',
+  required: ['provider'],
+  properties: {
+    provider: { type: 'string' },
+  },
+};
+
 function toConsoleBody(result: SignedIn | ConsoleView): ConsoleView {
   return {
     user: result.user,
@@ -112,22 +183,63 @@ function signupDisabled(): AppError {
   });
 }
 
+function providerNotFound(): AppError {
+  return new AppError({
+    status: 404,
+    code: 'NOT_FOUND',
+    message: 'Unsupported sign-in provider.',
+  });
+}
+
+function oauthErrorRedirect(origin: string, intent: OAuthIntent, message: string): string {
+  const path = intent === 'signup' ? '/signup' : '/login';
+  const params = new URLSearchParams({ oauth_error: message });
+  return `${origin}${path}?${params.toString()}`;
+}
+
 export function registerAccountsRoutes<L extends FastifyBaseLogger>(
   app: AppInstance<L>,
   deps: AccountsRouteDependencies,
 ): void {
   const cookieMaxAge = deps.sessionTtlDays * 86_400;
 
+  app.get(
+    '/v1/console/auth/providers',
+    {
+      schema: {
+        tags: ['Console'],
+        summary: 'Read configured console sign-in providers',
+        response: {
+          200: {
+            type: 'object',
+            required: ['google', 'github', 'signupEnabled'],
+            properties: {
+              google: { type: 'boolean' },
+              github: { type: 'boolean' },
+              signupEnabled: { type: 'boolean' },
+            },
+          },
+          ...errorResponses(),
+        },
+      },
+    },
+    async () => ({
+      google: Boolean(deps.oauth.google),
+      github: Boolean(deps.oauth.github),
+      signupEnabled: deps.signupEnabled,
+    }),
+  );
+
   app.post(
     '/v1/console/auth/signup',
     {
       schema: {
         tags: ['Console'],
-        summary: 'Create an account and organization',
+        summary: 'Start account registration with email OTP verification',
         description:
-          'Creates a user, an organization owned by that user, and a starter project. Signs the browser in.',
+          'Validates registration details and emails a 6-digit verification code to confirm ownership before creating the account.',
         body: signupBody,
-        response: { 201: consoleResponse, ...errorResponses() },
+        response: { 202: pendingSignupResponse, ...errorResponses() },
       },
     },
     async (request, reply) => {
@@ -142,7 +254,34 @@ export function registerAccountsRoutes<L extends FastifyBaseLogger>(
         companyName: string;
       };
 
-      const result = await deps.service.signup(body, {
+      const challenge = await deps.service.signup(body, {
+        ip: request.ip,
+        userAgent: request.headers['user-agent'] ?? null,
+      });
+
+      return reply.code(202).send(challenge);
+    },
+  );
+
+  app.post(
+    '/v1/console/auth/signup/verify',
+    {
+      schema: {
+        tags: ['Console'],
+        summary: 'Verify email OTP and complete registration',
+        description:
+          'Verifies the 6-digit code sent during sign-up, creates the user, organization, and starter project, and sets the session cookie.',
+        body: verifySignupBody,
+        response: { 201: consoleResponse, ...errorResponses() },
+      },
+    },
+    async (request, reply) => {
+      if (!deps.signupEnabled) {
+        throw signupDisabled();
+      }
+
+      const body = request.body as { verificationId: string; code: string };
+      const result = await deps.service.verifySignup(body, {
         ip: request.ip,
         userAgent: request.headers['user-agent'] ?? null,
       });
@@ -151,6 +290,210 @@ export function registerAccountsRoutes<L extends FastifyBaseLogger>(
         .code(201)
         .header('set-cookie', sessionCookie(result.token, cookieMaxAge, deps.cookieSecure))
         .send(toConsoleBody(result));
+    },
+  );
+
+  app.post(
+    '/v1/console/auth/signup/resend',
+    {
+      schema: {
+        tags: ['Console'],
+        summary: 'Resend the email OTP for a pending registration',
+        body: resendSignupBody,
+        response: { 200: pendingSignupResponse, ...errorResponses() },
+      },
+    },
+    async (request) => {
+      if (!deps.signupEnabled) {
+        throw signupDisabled();
+      }
+
+      const body = request.body as { verificationId: string };
+      return deps.service.resendSignup(body, {
+        ip: request.ip,
+        userAgent: request.headers['user-agent'] ?? null,
+      });
+    },
+  );
+
+  app.get(
+    '/v1/console/auth/oauth/:provider',
+    {
+      schema: {
+        tags: ['Console'],
+        summary: 'Start Google or GitHub OAuth sign-in',
+        params: oauthProviderParams,
+      },
+    },
+    async (request, reply) => {
+      const params = request.params as { provider?: string };
+      const query = request.query as { intent?: string };
+      const provider = parseOAuthProvider(params.provider ?? '');
+
+      if (!provider) {
+        throw providerNotFound();
+      }
+
+      const intent = parseOAuthIntent(query.intent);
+      const origin = resolvePublicOrigin(request, {
+        ...(deps.oauth.publicUrl !== undefined ? { publicUrl: deps.oauth.publicUrl } : {}),
+        ...(deps.oauth.trustedOrigins !== undefined
+          ? { trustedOrigins: deps.oauth.trustedOrigins }
+          : {}),
+      });
+
+      const credentials = provider === 'google' ? deps.oauth.google : deps.oauth.github;
+
+      if (!credentials) {
+        const label = provider === 'google' ? 'Google' : 'GitHub';
+        return reply
+          .code(302)
+          .header(
+            'location',
+            oauthErrorRedirect(origin, intent, `${label} sign-in is not configured yet.`),
+          )
+          .send();
+      }
+
+      const redirectUri = `${origin}/v1/console/auth/oauth/${provider}/callback`;
+      const { authorizeUrl, state, codeVerifier } = generateOAuthAuthorization({
+        provider,
+        credentials,
+        redirectUri,
+      });
+
+      const cookieValue = createOAuthStateCookieValue(
+        { provider, state, codeVerifier, intent, redirectUri },
+        deps.oauth.stateSecret,
+      );
+
+      return reply
+        .code(302)
+        .header(
+          'set-cookie',
+          oauthStateCookie(cookieValue, OAUTH_STATE_TTL_SECONDS, deps.cookieSecure),
+        )
+        .header('location', authorizeUrl)
+        .send();
+    },
+  );
+
+  app.get(
+    '/v1/console/auth/oauth/:provider/callback',
+    {
+      schema: {
+        tags: ['Console'],
+        summary: 'Handle Google or GitHub OAuth callback',
+        params: oauthProviderParams,
+      },
+    },
+    async (request, reply) => {
+      const params = request.params as { provider?: string };
+      const query = request.query as {
+        code?: string;
+        state?: string;
+        error?: string;
+      };
+      const provider = parseOAuthProvider(params.provider ?? '');
+
+      if (!provider) {
+        throw providerNotFound();
+      }
+
+      const rawStateCookie = readCookie(request, OAUTH_STATE_COOKIE_NAME);
+      const verifiedState = verifyOAuthStateCookieValue(
+        rawStateCookie,
+        provider,
+        query.state ?? '',
+        deps.oauth.stateSecret,
+      );
+
+      const fallbackOrigin = resolvePublicOrigin(request, {
+        ...(deps.oauth.publicUrl !== undefined ? { publicUrl: deps.oauth.publicUrl } : {}),
+        ...(deps.oauth.trustedOrigins !== undefined
+          ? { trustedOrigins: deps.oauth.trustedOrigins }
+          : {}),
+      });
+
+      const origin = verifiedState ? new URL(verifiedState.redirectUri).origin : fallbackOrigin;
+      const intent: OAuthIntent = verifiedState?.intent ?? 'login';
+      const clearState = clearOAuthStateCookie(deps.cookieSecure);
+
+      if (query.error) {
+        const message =
+          query.error === 'access_denied'
+            ? 'Sign-in was cancelled.'
+            : 'Could not complete external sign-in. Try again.';
+        return reply
+          .code(302)
+          .header('set-cookie', clearState)
+          .header('location', oauthErrorRedirect(origin, intent, message))
+          .send();
+      }
+
+      if (!verifiedState || !query.code) {
+        return reply
+          .code(302)
+          .header('set-cookie', clearState)
+          .header(
+            'location',
+            oauthErrorRedirect(origin, intent, 'Your sign-in session expired. Try again.'),
+          )
+          .send();
+      }
+
+      const credentials = provider === 'google' ? deps.oauth.google : deps.oauth.github;
+
+      if (!credentials) {
+        return reply
+          .code(302)
+          .header('set-cookie', clearState)
+          .header(
+            'location',
+            oauthErrorRedirect(origin, intent, 'This sign-in provider is not configured.'),
+          )
+          .send();
+      }
+
+      try {
+        const profile = await exchangeOAuthCode({
+          provider,
+          credentials,
+          code: query.code,
+          redirectUri: verifiedState.redirectUri,
+          codeVerifier: verifiedState.codeVerifier,
+          ...(deps.oauth.fetchImpl !== undefined ? { fetchImpl: deps.oauth.fetchImpl } : {}),
+        });
+
+        const signedIn = await deps.service.authenticateOAuth(
+          profile,
+          {
+            ip: request.ip,
+            userAgent: request.headers['user-agent'] ?? null,
+          },
+          { signupEnabled: deps.signupEnabled },
+        );
+
+        return reply
+          .code(302)
+          .header('set-cookie', [
+            clearState,
+            sessionCookie(signedIn.token, cookieMaxAge, deps.cookieSecure),
+          ])
+          .header('location', `${origin}/dashboard/`)
+          .send();
+      } catch (error) {
+        const message =
+          error instanceof OAuthExchangeError || error instanceof AppError
+            ? error.message
+            : 'Could not complete sign-in right now. Try again.';
+
+        return reply
+          .code(302)
+          .header('set-cookie', clearState)
+          .header('location', oauthErrorRedirect(origin, intent, message))
+          .send();
+      }
     },
   );
 
