@@ -1663,7 +1663,7 @@ svg {
    Scroll reveal
    -------------------------------------------------------------------------- */
 
-.js [data-reveal] {
+.js [data-reveal].is-armed {
   opacity: 0;
   transform: translateY(24px);
   transition:
@@ -2203,7 +2203,7 @@ svg {
     transition: none !important;
   }
 
-  .js [data-reveal] {
+  .js [data-reveal].is-armed {
     opacity: 1;
     transform: none;
   }

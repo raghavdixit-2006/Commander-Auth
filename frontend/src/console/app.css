@@ -1638,9 +1638,10 @@ td .table-empty {
 
 .callout {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
+  gap: 14px 18px;
   margin-bottom: 14px;
   padding: 15px 17px;
   border: 1px solid var(--accent-line);
@@ -1649,6 +1650,12 @@ td .table-empty {
     radial-gradient(120% 180% at 100% 0%, rgba(56, 198, 236, 0.14), transparent 58%),
     var(--accent-soft);
   color: var(--accent-2);
+}
+
+.callout-copy {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 52ch;
 }
 
 .callout-copy strong {
@@ -1668,8 +1675,9 @@ td .table-empty {
   display: flex;
   align-items: center;
   gap: 7px;
+  width: 100%;
+  max-width: 420px;
   min-width: 0;
-  max-width: 62%;
   padding: 5px 5px 5px 11px;
   border: 1px solid var(--accent-line);
   border-radius: var(--pill);
@@ -1677,6 +1685,8 @@ td .table-empty {
 }
 
 .key-reveal code {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   color: var(--ink);
   font-size: 10.5px;
@@ -1690,11 +1700,12 @@ td .table-empty {
 
 .callout-actions {
   display: flex;
-  flex: none;
+  flex: 1 1 300px;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
   min-width: 0;
+  max-width: 440px;
 }
 
 /* ==========================================================================
