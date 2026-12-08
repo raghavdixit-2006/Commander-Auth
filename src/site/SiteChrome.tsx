@@ -90,16 +90,16 @@ export function SiteHeader({ signedIn, page = 'home' }: HeaderProps) {
   );
 }
 
-export function SiteFooter() {
+export function SiteFooter({ className = '' }: { className?: string }) {
   return (
-    <footer className="site-footer">
+    <footer className={`site-footer${className ? ` ${className}` : ''}`}>
       <div className="container footer-inner">
         <div className="footer-brand">
           <a className="brand brand--footer" href="/" aria-label="Commander Auth home">
             <BrandMark className="brand-mark" />
             <span className="brand-name">Commander Auth</span>
           </a>
-          <p>Self-hosted email OTP. Built with Fastify, Postgres, and Redis.</p>
+          <p>Email verification for any app.</p>
         </div>
 
         <nav className="footer-links" aria-label="Footer">
