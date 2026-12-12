@@ -90,9 +90,9 @@ export function SiteHeader({ signedIn, page = 'home' }: HeaderProps) {
   );
 }
 
-export function SiteFooter({ className = '' }: { className?: string }) {
+export function SiteFooter() {
   return (
-    <footer className={`site-footer${className ? ` ${className}` : ''}`}>
+    <footer className="site-footer">
       <div className="container footer-inner">
         <div className="footer-brand">
           <a className="brand brand--footer" href="/" aria-label="Commander Auth home">
