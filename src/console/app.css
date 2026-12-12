@@ -1585,13 +1585,12 @@ td .table-empty {
    ========================================================================== */
 
 .callout {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
   align-items: center;
-  justify-content: space-between;
-  gap: 14px 18px;
+  gap: 14px 20px;
   margin-bottom: 14px;
-  padding: 15px 17px;
+  padding: 16px 18px;
   border: 1px solid var(--accent-line);
   border-radius: var(--radius);
   background: var(--accent-soft);
@@ -1599,22 +1598,22 @@ td .table-empty {
 }
 
 .callout-copy {
-  flex: 1 1 220px;
   min-width: 0;
-  max-width: 52ch;
+  max-width: 56ch;
 }
 
 .callout-copy strong {
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 .callout-copy p {
-  margin-top: 2px;
+  margin-top: 3px;
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
 .key-reveal {
@@ -1622,7 +1621,6 @@ td .table-empty {
   align-items: center;
   gap: 7px;
   width: 100%;
-  max-width: 420px;
   min-width: 0;
   padding: 5px 5px 5px 11px;
   border: 1px solid var(--accent-line);
@@ -1635,7 +1633,7 @@ td .table-empty {
   min-width: 0;
   overflow: hidden;
   color: var(--ink);
-  font-size: 10.5px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1646,12 +1644,11 @@ td .table-empty {
 
 .callout-actions {
   display: flex;
-  flex: 1 1 300px;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  max-width: 440px;
+  width: 100%;
 }
 
 /* ==========================================================================
@@ -2088,8 +2085,13 @@ textarea.input {
   }
 
   .grid-2,
-  .brand-grid {
+  .brand-grid,
+  .callout {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .callout-actions {
+    align-items: flex-start;
   }
 }
 
@@ -2111,9 +2113,9 @@ textarea.input {
   }
 
   .sidebar {
-    position: sticky;
-    top: var(--cauth-nav-height, 56px);
-    z-index: 30;
+    position: static;
+    top: auto;
+    z-index: 1;
     display: flex;
     width: 100%;
     height: auto;
@@ -2124,8 +2126,13 @@ textarea.input {
     border-right: 0;
     overflow-x: auto;
     overflow-y: hidden;
+    scrollbar-width: none;
     border-bottom: 1px solid var(--line);
     background: var(--nav);
+  }
+
+  .sidebar::-webkit-scrollbar {
+    display: none;
   }
 
   .brand {
@@ -2216,20 +2223,10 @@ textarea.input {
     gap: 10px;
   }
 
-  .callout {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
   .key-reveal {
     width: 100%;
     max-width: none;
     border-radius: var(--radius-sm);
-  }
-
-  .callout-actions {
-    width: 100%;
-    align-items: stretch;
   }
 
   .checkbox-grid {
