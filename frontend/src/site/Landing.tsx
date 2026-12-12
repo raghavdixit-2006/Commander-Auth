@@ -1,62 +1,162 @@
-import type { ReactNode } from 'react';
-import { LuArrowDown, LuArrowRight } from 'react-icons/lu';
+import { type ReactNode, useState } from 'react';
+import {
+  LuArrowRight,
+  LuCheck,
+  LuDatabase,
+  LuKeyRound,
+  LuLock,
+  LuMail,
+  LuRefreshCw,
+  LuShieldCheck,
+  LuTerminal,
+  LuTriangleAlert,
+} from 'react-icons/lu';
 import { SiteFooter, SiteHeader } from './SiteChrome.js';
-import './landing.css';
 
 interface LandingProps {
   signedIn: boolean;
 }
 
+type CodeLang = 'curl' | 'ts' | 'python';
+
+interface WorkbenchSnippet {
+  id: CodeLang;
+  label: string;
+  render: () => ReactNode;
+}
+
+const DEFAULT_SNIPPET: WorkbenchSnippet = {
+  id: 'curl',
+  label: 'cURL',
+  render: () => (
+    <code>
+      <span className="t-dim">$</span> curl -X POST https://api.example.com/v1/otp/generate \
+      {'\n  '}
+      -H <span className="t-str">"Authorization: Bearer cauth_live_9f2c..."</span> \{'\n  '}-H{' '}
+      <span className="t-str">"Content-Type: application/json"</span> \{'\n  '}-d{' '}
+      <span className="t-str">
+        {'\'{"email":"ada@example.com","metadata":{"flow":"signup"}}\''}
+      </span>
+    </code>
+  ),
+};
+
+const WORKBENCH_SNIPPETS: WorkbenchSnippet[] = [
+  DEFAULT_SNIPPET,
+  {
+    id: 'ts',
+    label: 'TypeScript',
+    render: () => (
+      <code>
+        <span className="t-dim">const</span> res = <span className="t-dim">await</span> fetch(
+        <span className="t-str">'https://api.example.com/v1/otp/generate'</span>, {'{\n  '}
+        method: <span className="t-str">'POST'</span>,{'\n  '}
+        headers: {'{\n    '}
+        authorization:{' '}
+        <span className="t-str">
+          {'`Bearer $'}
+          {'{process.env.CAUTH_KEY}`'}
+        </span>
+        ,{'\n    '}
+        <span className="t-str">'content-type'</span>:{' '}
+        <span className="t-str">'application/json'</span>,{'\n  },\n  '}
+        body: JSON.stringify({'{ email: '}
+        <span className="t-str">'ada@example.com'</span>
+        {' }'}),
+        {'\n});'}
+      </code>
+    ),
+  },
+  {
+    id: 'python',
+    label: 'Python',
+    render: () => (
+      <code>
+        res = httpx.post({'\n  '}
+        <span className="t-str">'https://api.example.com/v1/otp/generate'</span>,{'\n  '}
+        headers={'{'}
+        <span className="t-str">'Authorization'</span>:{' '}
+        <span className="t-str">'Bearer cauth_live_9f2c...'</span>
+        {'}'},{'\n  '}
+        json={'{'}
+        <span className="t-str">'email'</span>: <span className="t-str">'ada@example.com'</span>
+        {'}'},{'\n'})
+      </code>
+    ),
+  },
+];
+
 /* --------------------------------------------------------------------------
-   Hero exchange card
+   Hero interactive workbench (API request + rendered email preview)
    -------------------------------------------------------------------------- */
 
-function ApiCard() {
+function OtpWorkbench() {
+  const [lang, setLang] = useState<CodeLang>('curl');
+  const activeSnippet = WORKBENCH_SNIPPETS.find((item) => item.id === lang) ?? DEFAULT_SNIPPET;
+
   return (
-    <aside className="lp-api" aria-label="Example request and response">
-      <div className="lp-api-bar">
-        <span className="lp-api-method">POST</span>
-        <code className="lp-api-path">/v1/otp/generate</code>
-        <span className="lp-api-code">201</span>
-      </div>
+    <article className="workbench-shell" aria-label="Interactive API request and email preview">
+      <div className="workbench-core">
+        <div className="workbench-head">
+          <div className="workbench-endpoint">
+            <span className="http-method">POST</span>
+            <span className="http-path">/v1/otp/generate</span>
+          </div>
+          <div className="workbench-tabs" role="tablist" aria-label="Request snippet language">
+            {WORKBENCH_SNIPPETS.map((item) => {
+              const isSelected = item.id === lang;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  className={`workbench-tab${isSelected ? ' is-active' : ''}`}
+                  onClick={() => setLang(item.id)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-      <div className="lp-api-body">
-        <p className="lp-api-label">Request</p>
-        <pre className="lp-code">
-          {'Authorization: Bearer cauth_live_9f2c…\nContent-Type: application/json\n\n'}
-          {'{\n  "email": "ada@example.com"\n}'}
-        </pre>
+        <pre className="workbench-code">{activeSnippet.render()}</pre>
 
-        <p className="lp-api-label">Response</p>
-        <pre className="lp-code">
-          {'{\n  "id": "otp_9f2c41b1",\n  "status": "PENDING",\n'}
-          {'  "expiresAt": "2026-12-08T09:46:02Z"\n}'}
-        </pre>
-      </div>
+        <div className="workbench-response">
+          <span className="status-badge status-badge--ok">
+            <LuCheck aria-hidden="true" />
+            <span>201 PENDING</span>
+          </span>
+          <span className="response-meta">
+            ver_01j9f8e2c4a0 · expires 300s · hashed with SHA-256
+          </span>
+        </div>
 
-      <div className="lp-api-foot">
-        <span className="lp-api-dot" aria-hidden="true" />
-        <span>Delivered via Brevo</span>
-        <span className="lp-api-sep" aria-hidden="true">
-          /
-        </span>
-        <span>318 ms</span>
-        <span className="lp-api-attempt">attempt 1 of 5</span>
+        <div className="workbench-email">
+          <div className="email-envelope">
+            <span>From: Acme Auth &lt;auth@acme.dev&gt;</span>
+            <span className="delivery-tag">
+              <i className="delivery-dot" aria-hidden="true" />
+              Delivered · 118 ms
+            </span>
+          </div>
+          <div className="email-sheet">
+            <p className="email-subject">482913 is your Acme verification code</p>
+            <div className="email-otp-box">
+              <span className="email-otp-digits">482 913</span>
+              <span className="email-otp-ttl">Valid for 5 minutes · Single use</span>
+            </div>
+          </div>
+        </div>
       </div>
-    </aside>
+    </article>
   );
 }
 
 /* --------------------------------------------------------------------------
-   Page sections
+   How it works & delivery trace
    -------------------------------------------------------------------------- */
-
-const specs: ReadonlyArray<{ label: string; value: string }> = [
-  { label: 'Code TTL', value: '300 seconds' },
-  { label: 'Attempts', value: '5 per code' },
-  { label: 'History', value: '30 days' },
-  { label: 'Tenancy', value: 'Schema per org' },
-];
 
 interface StepProps {
   index: string;
@@ -67,93 +167,148 @@ interface StepProps {
 
 function Step({ index, title, chip, children }: StepProps) {
   return (
-    <li className="lp-step" data-reveal>
-      <span className="lp-step-index">{index}</span>
-      <h3>{title}</h3>
-      <p>{children}</p>
-      <code className="lp-chip">{chip}</code>
+    <li className="flow-step" data-reveal>
+      <div className="flow-step-num" aria-hidden="true">
+        {index}
+      </div>
+      <div className="flow-step-body">
+        <div className="flow-step-head">
+          <h3>{title}</h3>
+          <code className="endpoint-chip">{chip}</code>
+        </div>
+        <p>{children}</p>
+      </div>
     </li>
   );
 }
 
-const traceRows: ReadonlyArray<{
-  time: string;
-  step: string;
-  detail: string;
-  done: boolean;
-}> = [
-  { time: '09:41:02.118', step: 'Generate', detail: 'id otp_9f2c41b1 · expires in 5m', done: true },
-  { time: '09:41:02.204', step: 'Outbox', detail: 'attempt 1 queued', done: true },
-  { time: '09:41:02.522', step: 'Delivered', detail: 'Brevo · 318 ms', done: true },
-  { time: '09:41:26.940', step: 'Verified', detail: 'attempt 1 of 5 · 4 remaining', done: true },
+const traceEvents = [
+  {
+    status: '201',
+    state: 'PENDING',
+    note: 'Code hashed, stored in Redis + outbox',
+    time: '00:00.00',
+  },
+  {
+    status: 'SMTP',
+    state: 'SENDING',
+    note: 'Worker picked up queued delivery job',
+    time: '00:00.04',
+  },
+  {
+    status: '202',
+    state: 'SENT',
+    note: 'Provider accepted payload for delivery',
+    time: '00:00.16',
+  },
+  {
+    status: '200',
+    state: 'VERIFIED',
+    note: 'Match recorded · key usage incremented',
+    time: '00:18.42',
+    final: true,
+  },
 ];
 
-function TraceTable() {
+function FlowTrace() {
   return (
-    <div className="lp-trace" data-reveal>
-      <div className="lp-trace-head">
-        <span className="lp-trace-live" aria-hidden="true" />
-        <span className="lp-trace-title">Example trace</span>
-        <span className="lp-trace-meta">tenant_acme / project_web</span>
+    <section className="trace-panel" data-reveal aria-label="Lifecycle state progression">
+      <div className="trace-header">
+        <span className="trace-title">Verification lifecycle trace</span>
+        <span className="trace-id">id: 9f2c8b04-7d3e</span>
       </div>
-      <ol className="lp-trace-list">
-        {traceRows.map((row) => (
-          <li className="lp-trace-row" key={row.time}>
-            <span className="lp-trace-time">{row.time}</span>
-            <span
-              className={`lp-trace-dot${row.done ? ' lp-trace-dot--done' : ''}`}
-              aria-hidden="true"
-            />
-            <span className="lp-trace-step">{row.step}</span>
-            <span className="lp-trace-detail">{row.detail}</span>
+      <ol className="trace-list">
+        {traceEvents.map((event) => (
+          <li key={event.state} className={`trace-row${event.final ? ' is-final' : ''}`}>
+            <span className="trace-time">{event.time}</span>
+            <span className="trace-state">{event.state}</span>
+            <span className="trace-status">{event.status}</span>
+            <span className="trace-note">{event.note}</span>
           </li>
         ))}
       </ol>
-    </div>
+    </section>
   );
 }
 
-type EventTone = 'done' | 'retry' | 'idle';
+/* --------------------------------------------------------------------------
+   Platform architecture blocks
+   -------------------------------------------------------------------------- */
 
-const deliveryEvents: ReadonlyArray<{ name: string; time: string; tone: EventTone }> = [
-  { name: 'Delivered', time: '318 ms', tone: 'done' },
-  { name: 'Retry 1 accepted', time: '2 s', tone: 'retry' },
-  { name: 'Brevo timeout', time: '12 s', tone: 'idle' },
-  { name: 'Code verified', time: '14 s', tone: 'done' },
-  { name: 'Expiry sweep', time: '10 m', tone: 'idle' },
+interface DeliveryRow {
+  tone: 'ok' | 'warn';
+  recipient: string;
+  detail: string;
+  latency: string;
+}
+
+const deliveryFeed: DeliveryRow[] = [
+  { tone: 'ok', recipient: 'ada@example.com', detail: '202 Accepted · Brevo', latency: '118 ms' },
+  {
+    tone: 'warn',
+    recipient: 'linus@kernel.org',
+    detail: '421 Deferred · Retry +15s',
+    latency: 'retry 1/3',
+  },
+  { tone: 'ok', recipient: 'grace@hopper.org', detail: '200 Verified · Match', latency: '44 ms' },
+  { tone: 'ok', recipient: 'ken@bell.dev', detail: '202 Accepted · Brevo', latency: '132 ms' },
 ];
 
-function EventTrail() {
+function DeliveryAuditCard() {
   return (
-    <ol className="lp-events" aria-label="Recent delivery events">
-      {deliveryEvents.map((event) => (
-        <li className="lp-event" key={event.name}>
-          <span className={`lp-event-dot lp-event-dot--${event.tone}`} aria-hidden="true" />
-          <span className="lp-event-name">{event.name}</span>
-          <span className="lp-event-time">{event.time}</span>
-        </li>
-      ))}
-    </ol>
+    <article className="arch-card" data-reveal>
+      <div className="arch-card-head">
+        <LuMail className="arch-icon" aria-hidden="true" />
+        <div>
+          <h3>Every delivery leaves a trace</h3>
+          <p>Inspect provider responses, retries, and verification status per tenant.</p>
+        </div>
+      </div>
+
+      <div className="audit-list">
+        {deliveryFeed.map((row) => (
+          <div className="audit-row" key={row.recipient}>
+            <span className={`audit-badge audit-badge--${row.tone}`} aria-hidden="true">
+              {row.tone === 'ok' ? <LuCheck /> : <LuTriangleAlert />}
+            </span>
+            <div className="audit-main">
+              <span className="audit-recipient">{row.recipient}</span>
+              <span className="audit-detail">{row.detail}</span>
+            </div>
+            <span className="audit-latency">{row.latency}</span>
+          </div>
+        ))}
+      </div>
+    </article>
   );
 }
 
-const guarantees: ReadonlyArray<{ index: string; title: string; copy: string }> = [
+const invariants = [
   {
-    index: 'A',
-    title: 'Isolation by schema',
-    copy: "Each account gets its own PostgreSQL schema. One tenant's rows never enter another tenant's query.",
+    icon: <LuShieldCheck />,
+    title: 'Multi-tenant isolation',
+    copy: 'Every project carries its own sender settings, rate limits, usage counters, and API keys.',
   },
   {
-    index: 'B',
-    title: 'Retries that back off',
-    copy: 'A failed send waits five seconds, doubles up to five minutes, and keeps every attempt on record.',
+    icon: <LuLock />,
+    title: 'Zero plaintext codes',
+    copy: 'Six-digit codes are HMAC-hashed immediately; raw OTP values are discarded once queued.',
   },
   {
-    index: 'C',
-    title: 'A 30-day audit trail',
-    copy: 'Verifications and deliveries stay queryable for 30 days, then the worker sweeps them on schedule.',
+    icon: <LuRefreshCw />,
+    title: 'Outbox durability',
+    copy: 'Transient SMTP or HTTP timeouts retry with exponential backoff across independent workers.',
+  },
+  {
+    icon: <LuDatabase />,
+    title: 'Your own infrastructure',
+    copy: 'Fastify API, PostgreSQL durability, and Redis state — run cleanly without hidden lock-in.',
   },
 ];
+
+/* --------------------------------------------------------------------------
+   Page
+   -------------------------------------------------------------------------- */
 
 export function Landing({ signedIn }: LandingProps) {
   return (
@@ -162,174 +317,210 @@ export function Landing({ signedIn }: LandingProps) {
         Skip to content
       </a>
 
-      <div className="lp">
-        <SiteHeader signedIn={signedIn} />
+      <SiteHeader signedIn={signedIn} page="home" />
 
-        <main id="main">
-          <section className="lp-hero">
-            <div className="lp-wrap lp-hero-grid">
-              <div className="lp-hero-copy">
-                <p className="lp-eyebrow">
-                  <span className="lp-eyebrow-mark" aria-hidden="true" />
-                  Self-hosted email verification
-                </p>
-                <h1 className="lp-h1">
-                  <span>Email </span>
-                  <span>verification, </span>
-                  <span className="lp-h1-quiet">
-                    as an API<span className="lp-period">.</span>
-                  </span>
-                </h1>
-                <p className="lp-hero-sub">
-                  Send a six-digit code, verify it, and inspect every delivery. Runs on your
-                  Postgres and Redis, under your keys and your brand.
-                </p>
-                <div className="lp-hero-actions">
-                  <a className="lp-btn" href="/signup">
-                    Create account
-                    <LuArrowRight className="lp-icon" aria-hidden="true" />
-                  </a>
-                  <a className="lp-link" href="#how">
-                    See how it works
-                    <LuArrowDown className="lp-icon" aria-hidden="true" />
-                  </a>
-                </div>
-
-                <dl className="lp-specs">
-                  {specs.map((spec) => (
-                    <div className="lp-spec" key={spec.label}>
-                      <dt>{spec.label}</dt>
-                      <dd>{spec.value}</dd>
-                    </div>
-                  ))}
-                </dl>
+      <main id="main" className="site-main">
+        <section className="hero">
+          <div className="container hero-grid">
+            <div className="hero-content">
+              <div className="hero-status">
+                <span className="status-pulse" aria-hidden="true" />
+                <span>Multi-tenant email OTP infrastructure</span>
               </div>
 
-              <ApiCard />
+              <h1 className="hero-h1">
+                Email verification,
+                <br />
+                engineered as an API.
+              </h1>
+
+              <p className="hero-sub">
+                Generate hashed six-digit codes, dispatch branded messages through async outbox
+                workers, and verify user input against your own Postgres and Redis.
+              </p>
+
+              <div className="hero-actions">
+                <a className="btn btn--primary" href={signedIn ? '/dashboard/' : '/signup'}>
+                  <span>{signedIn ? 'Open console' : 'Start building'}</span>
+                  <LuArrowRight className="icon" aria-hidden="true" />
+                </a>
+                <a className="btn btn--secondary" href="/dashboard/guide">
+                  <span>Integration guide</span>
+                </a>
+              </div>
+
+              <dl className="hero-specs">
+                <div>
+                  <dt>Code hashing</dt>
+                  <dd>HMAC-SHA256</dd>
+                </div>
+                <div>
+                  <dt>Delivery model</dt>
+                  <dd>Async transactional outbox</dd>
+                </div>
+                <div>
+                  <dt>API auth</dt>
+                  <dd>Scoped bearer keys</dd>
+                </div>
+              </dl>
             </div>
-          </section>
 
-          <section className="lp-section lp-how" id="how">
-            <div className="lp-wrap">
-              <div className="lp-section-head">
-                <p className="lp-label">
-                  <span>01</span> Flow
-                </p>
-                <h2 className="lp-h2">Three calls. One clean flow.</h2>
-                <div className="lp-section-lede">
-                  <p>
-                    The API creates the code. The worker sends the email. Your app verifies what the
-                    user typed. Every step is recorded, retried, and scoped to one tenant.
-                  </p>
-                  <a className="lp-link" href="/dashboard/guide">
-                    Read the integration guide
-                    <LuArrowRight className="lp-icon" aria-hidden="true" />
-                  </a>
-                </div>
-              </div>
+            <div className="hero-visual">
+              <OtpWorkbench />
+            </div>
+          </div>
+        </section>
 
-              <ol className="lp-steps">
+        <section className="section" id="how">
+          <div className="container split-section">
+            <div className="split-aside" data-reveal>
+              <h2 className="section-title">
+                Three endpoints.
+                <br />
+                Full observability.
+              </h2>
+              <p className="section-copy">
+                Keep authentication logic inside your own backend while offloading OTP generation,
+                rate limiting, brute-force caps, and retryable email dispatch.
+              </p>
+              <a className="inline-cta" href="/dashboard/guide">
+                <span>Read the full API reference</span>
+                <LuArrowRight className="icon" aria-hidden="true" />
+              </a>
+            </div>
+
+            <div className="split-content">
+              <ol className="flow-list">
                 <Step index="01" title="Generate" chip="POST /v1/otp/generate">
-                  Send an email address. Commander Auth creates a six-digit code, hashes it, and
-                  queues the message. The response carries a verification id and nothing secret.
+                  Pass a destination address and optional metadata. Commander Auth hashes a
+                  six-digit code, persists the verification record, and returns an opaque ID.
                 </Step>
                 <Step index="02" title="Deliver" chip="worker + outbox">
-                  The worker sends a branded email through Brevo, Resend, or a local Mailpit inbox.
-                  Failures are retried and every provider attempt is kept.
+                  Background workers claim outbox jobs and dispatch branded templates through Brevo
+                  or Resend, recording every provider attempt and retry timestamp.
                 </Step>
                 <Step index="03" title="Verify" chip="POST /v1/otp/verify">
-                  Send the id and the code back. Wrong guesses are counted and limited, codes
-                  expire, and the result is recorded against the tenant.
+                  Submit the verification ID and user input. Failed attempts increment lockouts,
+                  expired challenges fail cleanly, and successful matches mark verified once.
                 </Step>
               </ol>
 
-              <TraceTable />
+              <FlowTrace />
             </div>
-          </section>
+          </div>
+        </section>
 
-          <section className="lp-section lp-platform" id="platform">
-            <div className="lp-wrap">
-              <div className="lp-section-head">
-                <p className="lp-label">
-                  <span>02</span> Platform
-                </p>
-                <h2 className="lp-h2">Built like infrastructure. Ready for production.</h2>
-                <div className="lp-section-lede">
-                  <p>
-                    Tenant isolation, scoped keys, delivery retries, and a full audit trail. No
-                    hidden state in the browser.
-                  </p>
-                </div>
-              </div>
-
-              <div className="lp-cards">
-                <article className="lp-card" data-reveal>
-                  <h3 className="lp-card-title">Keys that open one door.</h3>
-                  <p className="lp-card-copy">
-                    Grant only the scopes a service needs. Secrets are shown once, stored hashed,
-                    and revocable the moment one leaks.
-                  </p>
-                  <pre className="lp-code lp-code--dark">
-                    {`$ curl -X POST /v1/otp/generate \\
-  -H "Authorization: Bearer cauth_live_…" \\
-  -d '{"email": "ada@example.com"}'
-
-{ "id": "otp_9f2c41b1", "status": "PENDING" }`}
-                  </pre>
-                  <div className="lp-scopes">
-                    {['otp:write', 'otp:read', 'usage:read'].map((scope) => (
-                      <span className="lp-scope" key={scope}>
-                        {scope}
-                      </span>
-                    ))}
-                  </div>
-                </article>
-
-                <article className="lp-card" data-reveal>
-                  <h3 className="lp-card-title">Every delivery leaves a trail.</h3>
-                  <p className="lp-card-copy">
-                    See each provider attempt, response, and retry without opening a log file.
-                  </p>
-                  <EventTrail />
-                </article>
-              </div>
-
-              <div className="lp-guarantees" data-reveal>
-                {guarantees.map((item) => (
-                  <div className="lp-guarantee" key={item.index}>
-                    <span className="lp-guarantee-index">{item.index}</span>
-                    <h3>{item.title}</h3>
-                    <p>{item.copy}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <section className="lp-section lp-cta">
-            <div className="lp-wrap">
-              <p className="lp-label">
-                <span>03</span> Start
+        <section className="section section--bordered" id="platform">
+          <div className="container">
+            <div className="section-header" data-reveal>
+              <h2 className="section-title">Built for predictable authentication flows.</h2>
+              <p className="section-copy">
+                Explicit security boundaries, scoped project tokens, and zero hidden client state.
               </p>
-              <div className="lp-cta-grid" data-reveal>
-                <h2 className="lp-cta-title">Add email verification this afternoon.</h2>
-                <div className="lp-cta-copy">
-                  <p>
-                    Create an account, make a project, and copy a key. Your first code is minutes
-                    away.
-                  </p>
-                  <a className="lp-btn" href="/signup">
-                    Create account
-                    <LuArrowRight className="lp-icon" aria-hidden="true" />
-                  </a>
+            </div>
+
+            <div className="arch-grid">
+              <article className="arch-card arch-card--wide" data-reveal>
+                <div className="arch-card-head">
+                  <LuKeyRound className="arch-icon" aria-hidden="true" />
+                  <div>
+                    <h3>Scoped bearer keys, hashed at rest</h3>
+                    <p>
+                      Issue per-project secrets constrained strictly to what each service needs.
+                      Secrets are displayed once on creation and revocable immediately.
+                    </p>
+                  </div>
                 </div>
+
+                <div className="verify-code-grid">
+                  <div className="code-panel">
+                    <div className="code-panel-head">
+                      <LuTerminal aria-hidden="true" />
+                      <span>Verify request</span>
+                    </div>
+                    <pre className="code-pre">
+                      <code>
+                        <span className="t-dim">$</span> curl -X POST
+                        https://api.example.com/v1/otp/verify \{'\n  '}-H{' '}
+                        <span className="t-str">"Authorization: Bearer cauth_live_..."</span> \
+                        {'\n  '}-d{' '}
+                        <span className="t-str">
+                          {'\'{"verificationId":"9f2c...","code":"482913"}\''}
+                        </span>
+                      </code>
+                    </pre>
+                  </div>
+
+                  <div className="code-panel">
+                    <div className="code-panel-head">
+                      <span>200 OK · Verified response</span>
+                    </div>
+                    <pre className="code-pre">
+                      <code>
+                        {'{\n  '}
+                        <span className="t-str">"valid"</span>: <span className="t-num">true</span>,
+                        {'\n  '}
+                        <span className="t-str">"status"</span>:{' '}
+                        <span className="t-str">"VERIFIED"</span>,{'\n  '}
+                        <span className="t-str">"verificationId"</span>:{' '}
+                        <span className="t-str">"9f2c8b04-7d3e"</span>
+                        {'\n}'}
+                      </code>
+                    </pre>
+                  </div>
+                </div>
+
+                <div className="scope-strip">
+                  <span className="scope-pill">otp:write</span>
+                  <span className="scope-pill">otp:read</span>
+                  <span className="scope-pill">usage:read</span>
+                </div>
+              </article>
+
+              <DeliveryAuditCard />
+            </div>
+
+            <div className="invariants-grid" data-reveal>
+              {invariants.map((item) => (
+                <div className="invariant-cell" key={item.title}>
+                  <div className="invariant-head">
+                    <span className="invariant-icon" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                    <h3>{item.title}</h3>
+                  </div>
+                  <p>{item.copy}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="cta-band">
+          <div className="container">
+            <div className="cta-shell" data-reveal>
+              <div className="cta-copy">
+                <h2>Add email verification this afternoon.</h2>
+                <p>
+                  Create an organization, generate a project API key, and send your first six-digit
+                  challenge in minutes.
+                </p>
+              </div>
+              <div className="cta-actions">
+                <a className="btn btn--primary" href={signedIn ? '/dashboard/' : '/signup'}>
+                  <span>{signedIn ? 'Open console' : 'Create free workspace'}</span>
+                  <LuArrowRight className="icon" aria-hidden="true" />
+                </a>
+                <a className="btn btn--secondary" href="/dashboard/guide">
+                  <span>View AI setup prompt</span>
+                </a>
               </div>
             </div>
-          </section>
-        </main>
-      </div>
+          </div>
+        </section>
+      </main>
 
-      <SiteFooter className="lp-footer" />
+      <SiteFooter />
     </>
   );
 }

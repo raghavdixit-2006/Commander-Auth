@@ -6,7 +6,6 @@ import {
   OAuthButtons,
   readOAuthErrorFromUrl,
 } from '../shared/OAuthButtons.js';
-import { Orb } from '../shared/Orb.js';
 import { SiteHeader } from './SiteChrome.js';
 
 interface PendingSignupChallenge {
@@ -54,15 +53,6 @@ function AuthLayout({ page, kicker, headline, lede, points, children }: AuthLayo
         </aside>
 
         <main className="auth-main">
-          <Orb
-            className="auth-orb"
-            colors={['#9c43fe', '#4cc2e9', '#101499']}
-            hoverIntensity={1}
-            trail={1}
-            rotateOnHover
-            followCursor
-          />
-
           <div className="auth-card">{children}</div>
         </main>
       </div>

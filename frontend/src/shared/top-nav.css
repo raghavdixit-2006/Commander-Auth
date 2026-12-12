@@ -1,9 +1,11 @@
-@font-face {
-  font-family: "Nunito";
-  font-style: normal;
-  font-weight: 200 1000;
-  font-display: swap;
-  src: url("/fonts/nunito-latin-var.woff2") format("woff2");
+/* ==========================================================================
+   Commander Auth Shared Top Navigation Bar
+   56px precision obsidian bar shared by /, /login, /signup, /privacy, /terms,
+   /dashboard/, and /dashboard/guide. Preserves BrandMark + Nunito wordmark.
+   ========================================================================== */
+
+:root {
+  --cauth-nav-height: 56px;
 }
 
 .cauth-header {
@@ -11,15 +13,12 @@
   top: 0;
   right: 0;
   left: 0;
-  z-index: 50;
-  height: 60px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(7, 10, 14, 0.86);
-  backdrop-filter: blur(20px) saturate(1.4);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  color: #f5f8f8;
-  font-family:
-    "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  z-index: 90;
+  height: var(--cauth-nav-height);
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+  background: rgba(9, 10, 13, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .cauth-nav {
@@ -27,9 +26,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  width: 100%;
+  width: min(1240px, 100% - 32px);
   height: 100%;
-  padding: 0 24px;
+  margin: 0 auto;
 }
 
 .cauth-brand-wrap {
@@ -37,51 +36,66 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex-shrink: 0;
 }
 
 .cauth-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #f5f8f8;
+  color: var(--text-primary, #f4f5f7);
   text-decoration: none;
+  flex-shrink: 0;
+}
+
+.cauth-brand:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus, 0 0 0 3px rgba(46, 184, 138, 0.26));
+  border-radius: var(--radius-xs, 6px);
 }
 
 .cauth-mark {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   flex: none;
-  color: #f5f8f8;
+  color: var(--text-primary, #f4f5f7);
 }
 
 .cauth-wordmark {
-  font-family: "Nunito", "Trebuchet MS", "Segoe UI", ui-rounded, system-ui, sans-serif;
-  font-size: 17.5px;
+  font-family: var(--font-logo, "Nunito", sans-serif);
+  font-size: 16px;
   font-weight: 800;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   line-height: 1;
+  color: var(--text-primary, #f4f5f7);
   white-space: nowrap;
 }
 
 .cauth-divider {
-  color: rgba(255, 255, 255, 0.22);
-  font-size: 15px;
+  color: var(--text-faint, #525866);
+  font-family: var(--font-mono, monospace);
+  font-size: 13px;
+  line-height: 1;
   user-select: none;
 }
 
 .cauth-section-title {
-  color: rgba(216, 229, 233, 0.68);
-  font-size: 13.5px;
+  color: var(--text-muted, #6e7485);
+  font-family: var(--font-sans, "Geist Variable", sans-serif);
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cauth-nav-right {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex: none;
+  gap: 16px;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .cauth-nav-links {
@@ -90,71 +104,94 @@
   gap: 4px;
 }
 
-.cauth-nav-link,
-.cauth-action-ghost {
-  appearance: none;
+.cauth-nav-link {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 34px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: rgba(216, 229, 233, 0.68);
-  font: inherit;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-xs, 6px);
+  color: var(--text-secondary, #a1a6b3);
+  font-family: var(--font-sans, "Geist Variable", sans-serif);
   font-size: 13.5px;
   font-weight: 500;
   letter-spacing: -0.01em;
   text-decoration: none;
   white-space: nowrap;
-  cursor: pointer;
   transition:
-    background 0.16s cubic-bezier(0.16, 1, 0.3, 1),
-    color 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    color 160ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+    background 160ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
-.cauth-nav-link:hover,
-.cauth-action-ghost:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #f5f8f8;
+.cauth-nav-link:hover {
+  color: var(--text-primary, #f4f5f7);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.cauth-nav-link:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus, 0 0 0 3px rgba(46, 184, 138, 0.26));
 }
 
 .cauth-nav-ext {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
+  color: var(--text-muted, #6e7485);
 }
 
 .cauth-nav-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
+.cauth-action-ghost,
 .cauth-cta {
-  appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 34px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 8px;
-  background: #f5f8f8;
-  color: #070909;
-  font: inherit;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 8px);
+  font-family: var(--font-sans, "Geist Variable", sans-serif);
   font-size: 13px;
-  font-weight: 600;
   letter-spacing: -0.01em;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    color 160ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+    background 160ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+    border-color 160ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.cauth-action-ghost {
+  background: transparent;
+  color: var(--text-secondary, #a1a6b3);
+  font-weight: 500;
+}
+
+.cauth-action-ghost:hover {
+  color: var(--text-primary, #f4f5f7);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.cauth-cta {
+  background: var(--action-bg, #f4f5f7);
+  color: var(--action-ink, #090a0d);
+  font-weight: 600;
 }
 
 .cauth-cta:hover {
-  background: #ffffff;
-  color: #070909;
+  background: var(--action-hover, #ffffff);
+}
+
+.cauth-action-ghost:focus-visible,
+.cauth-cta:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus, 0 0 0 3px rgba(46, 184, 138, 0.26));
 }
 
 .cauth-nav-compact {
@@ -164,32 +201,41 @@
 }
 
 .cauth-toggle {
-  appearance: none;
   display: inline-flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: 5px;
   width: 34px;
   height: 34px;
-  padding: 0 8px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
+  padding: 0;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.09));
+  border-radius: var(--radius-sm, 8px);
+  background: var(--bg-surface, #0f1117);
+  color: var(--text-primary, #f4f5f7);
   cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
 }
 
 .cauth-toggle:hover {
-  border-color: rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.16));
+  background: var(--bg-surface-2, #151821);
+}
+
+.cauth-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus, 0 0 0 3px rgba(46, 184, 138, 0.26));
 }
 
 .cauth-toggle-bar {
   display: block;
-  width: 100%;
+  width: 14px;
   height: 1.5px;
-  border-radius: 2px;
-  background: #f5f8f8;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 1px;
+  background: currentColor;
+  transition: transform 180ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 .cauth-toggle[aria-expanded="true"] .cauth-toggle-bar:first-child {
@@ -202,44 +248,50 @@
 
 .cauth-mobile-menu {
   position: fixed;
-  top: 60px;
+  top: var(--cauth-nav-height);
   right: 0;
   left: 0;
-  z-index: 49;
-  padding: 10px 16px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(7, 10, 14, 0.96);
-  backdrop-filter: blur(22px) saturate(1.4);
-  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  z-index: 89;
+  padding: 12px 16px 16px;
+  border-bottom: 1px solid var(--border-default, rgba(255, 255, 255, 0.09));
+  background: var(--bg-canvas, #090a0d);
+  box-shadow: var(--shadow-panel, 0 24px 64px -24px rgba(0, 0, 0, 0.85));
 }
 
 .cauth-mobile-menu nav {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 2px;
 }
 
 .cauth-mobile-link {
-  appearance: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: rgba(226, 236, 238, 0.8);
-  font: inherit;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm, 8px);
+  color: var(--text-secondary, #a1a6b3);
+  font-family: var(--font-sans, "Geist Variable", sans-serif);
   font-size: 14px;
   font-weight: 500;
   text-align: left;
   text-decoration: none;
-  cursor: pointer;
+  transition:
+    color 150ms ease,
+    background 150ms ease;
 }
 
 .cauth-mobile-link:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #f5f8f8;
+  color: var(--text-primary, #f4f5f7);
+  background: var(--bg-surface, #0f1117);
+}
+
+.cauth-mobile-btn {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 @media (max-width: 900px) {
@@ -253,23 +305,19 @@
   }
 }
 
-@media (max-width: 640px) {
-  .cauth-nav {
-    padding: 0 16px;
-  }
-
-  .cauth-wordmark {
-    font-size: 16px;
-  }
-
+@media (max-width: 480px) {
   .cauth-divider,
   .cauth-section-title {
     display: none;
   }
 
-  .cauth-cta {
-    height: 32px;
-    padding: 0 12px;
+  .cauth-wordmark {
+    font-size: 15px;
+  }
+
+  .cauth-nav-compact .cauth-cta,
+  .cauth-nav-compact .cauth-action-ghost {
+    padding: 0 10px;
     font-size: 12.5px;
   }
 }
